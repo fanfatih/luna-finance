@@ -251,6 +251,7 @@ export async function deleteProject(db: Db, id: string): Promise<void> {
   const t = now()
   await db.run(`UPDATE mom_items SET deleted_at = ?, updated_at = ? WHERE project_id = ? AND deleted_at IS NULL`, [t, t, id])
   await db.run(`UPDATE mom_invoices SET deleted_at = ?, updated_at = ? WHERE project_id = ? AND deleted_at IS NULL`, [t, t, id])
+  await db.run(`UPDATE mom_assignments SET deleted_at = ?, updated_at = ? WHERE project_id = ? AND deleted_at IS NULL`, [t, t, id])
   await db.run(`UPDATE mom_projects SET deleted_at = ?, updated_at = ? WHERE id = ?`, [t, t, id])
 }
 
@@ -420,7 +421,13 @@ export async function saveMomExpense(db: Db, e: MomExpenseInput, id?: string): P
 }
 
 export async function deleteMomExpense(db: Db, id: string): Promise<void> {
-  await db.run(`UPDATE mom_expenses SET deleted_at = ?, updated_at = ? WHERE id = ?`, [now(), now(), id])
+  const t = now()
+  await db.run(`UPDATE mom_expenses SET deleted_at = ?, updated_at = ? WHERE id = ?`, [t, t, id])
+  // Honor yang dibayar lewat biaya ini kembali jadi belum dibayar.
+  await db.run(
+    `UPDATE mom_assignments SET paid_date = NULL, expense_id = NULL, updated_at = ? WHERE expense_id = ? AND deleted_at IS NULL`,
+    [t, id],
+  )
 }
 
 /* ---------- Uang masuk dan keluar per periode ---------- */

@@ -5,7 +5,9 @@ import {
   Badge, Button, Card, EmptyState, ErrorState, Loading, Money, PageHeader, Stagger, StaggerItem,
 } from '@/components/ui'
 import { momDashboard } from '@/db/momentum'
+import { honorOutstanding, upcomingMomBills } from '@/db/workers'
 import { diffDays, formatDate, monthLabel, todayStr } from '@/lib/date'
+import { billStatus } from '@/lib/expense'
 import { invoiceState } from '@/lib/momentum'
 import { rupiah } from '@/lib/money'
 import { daysText, PayBadge, StageBadge } from './parts'
@@ -15,12 +17,15 @@ export function Dashboard() {
   const { db, go } = useApp()
   const today = todayStr()
   const [newOpen, setNewOpen] = useState(false)
-  const data = useAsync(() => momDashboard(db, today), [today])
+  const data = useAsync(
+    async () => ({ d: await momDashboard(db, today), honor: await honorOutstanding(db), bills: await upcomingMomBills(db, 3) }),
+    [today],
+  )
 
   if (data.loading && !data.data) return <Loading />
   if (data.error) return <ErrorState message={data.error} onRetry={data.reload} />
   if (!data.data) return null
-  const d = data.data
+  const { d, honor, bills } = data.data
   const ym = today.slice(0, 7)
 
   return (
@@ -129,6 +134,57 @@ export function Dashboard() {
                                 <Badge tone={st.tone}>{st.label}</Badge>
                               </span>
                             </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </Card>
+                )}
+              </section>
+            </div>
+          </StaggerItem>
+
+          <StaggerItem>
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              <section aria-labelledby="mom-honor">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 id="mom-honor" className="text-lg font-semibold">Honor belum dibayar</h2>
+                  <Button size="sm" onClick={() => go({ name: 'momentum', tab: 'worker' })}>Semua worker</Button>
+                </div>
+                <Card className="p-5">
+                  {honor.jobs === 0 ? (
+                    <p className="text-muted">Tidak ada honor yang menunggu transfer.</p>
+                  ) : (
+                    <>
+                      <Money value={honor.amount} className="block text-2xl font-semibold" />
+                      <p className="mt-1 text-[13px] text-muted">{honor.jobs} pekerjaan untuk {honor.workers} worker. Jadi biaya project saat ditandai dibayar.</p>
+                    </>
+                  )}
+                </Card>
+              </section>
+
+              <section aria-labelledby="mom-bills">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 id="mom-bills" className="text-lg font-semibold">Tagihan rutin</h2>
+                  <Button size="sm" onClick={() => go({ name: 'momentum', tab: 'keuangan' })}>Keuangan</Button>
+                </div>
+                {bills.length === 0 ? (
+                  <Card className="p-5"><p className="text-muted">Belum ada tagihan rutin. Catat langganan atau domain di tab Keuangan supaya diingatkan.</p></Card>
+                ) : (
+                  <Card>
+                    <ul className="divide-y divide-line">
+                      {bills.map((b) => {
+                        const st = billStatus(b.next_due, today)
+                        return (
+                          <li key={b.id} className="flex items-center gap-3 px-4 py-3">
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium">{b.name}</span>
+                              <span className="block truncate text-[13px] text-muted">Tempo {formatDate(b.next_due)}</span>
+                            </span>
+                            <span className="flex shrink-0 flex-col items-end gap-1">
+                              <span className="num font-medium">{rupiah(b.amount)}</span>
+                              <Badge tone={st.state === 'terlambat' ? 'danger' : st.state === 'nanti' ? 'neutral' : 'warn'}>{st.label}</Badge>
+                            </span>
                           </li>
                         )
                       })}

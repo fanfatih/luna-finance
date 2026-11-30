@@ -143,6 +143,27 @@ const MIGRATIONS: string[][] = [
     `CREATE INDEX IF NOT EXISTS idx_mom_expenses_date ON mom_expenses(date)`,
     `CREATE INDEX IF NOT EXISTS idx_mom_expenses_project ON mom_expenses(project_id)`,
   ],
+  // v7: worker Momentum, penugasan dengan honor, dan tagihan rutin Momentum.
+  // Honor yang dibayar membuat satu catatan biaya (expense_id) di mom_expenses, jadi laba project ikut berkurang.
+  // paid_date kosong berarti honor belum dibayar.
+  [
+    `CREATE TABLE IF NOT EXISTS mom_workers (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'lain', phone TEXT,
+      bank TEXT, account_no TEXT, account_name TEXT, note TEXT,
+      updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS mom_assignments (
+      id TEXT PRIMARY KEY, project_id TEXT NOT NULL, worker_id TEXT NOT NULL, role TEXT NOT NULL,
+      fee INTEGER NOT NULL, date TEXT NOT NULL, note TEXT, paid_date TEXT, expense_id TEXT,
+      updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS idx_mom_assign_project ON mom_assignments(project_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_mom_assign_worker ON mom_assignments(worker_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_mom_assign_date ON mom_assignments(date)`,
+    `CREATE TABLE IF NOT EXISTS mom_recurring (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'lain', amount INTEGER NOT NULL,
+      period TEXT NOT NULL CHECK (period IN ('bulanan','tahunan')), next_due TEXT NOT NULL,
+      anchor_day INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS idx_mom_recurring_due ON mom_recurring(next_due)`,
+  ],
 ]
 
 export async function migrate(db: Db): Promise<void> {

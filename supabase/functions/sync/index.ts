@@ -7,12 +7,14 @@ const TABLES = [
   'debts', 'debt_payments', 'products', 'product_variants', 'customers', 'subscriptions', 'events',
   'top_spenders', 'monthly_vouchers', 'team_links', 'expenses', 'recurring_expenses',
   'mom_projects', 'mom_items', 'mom_payments', 'mom_invoices', 'mom_expenses',
+  'mom_workers', 'mom_assignments', 'mom_recurring',
 ]
 // Versi klien (field `v`) paling rendah yang mengenal tabel itu. Klien lama tidak boleh menerimanya.
-// v2 = aplikasi 0.3.0, v3 = aplikasi 0.4.0, v4 = aplikasi 0.5.0, v5 = aplikasi 0.6.0, v6 = aplikasi 0.7.0. Klien tanpa `v` adalah 0.2.0.
+// v2 = aplikasi 0.3.0, v3 = aplikasi 0.4.0, v4 = aplikasi 0.5.0, v5 = aplikasi 0.6.0, v6 = aplikasi 0.7.0, v7 = aplikasi 0.8.0. Klien tanpa `v` adalah 0.2.0.
 const MIN_VERSION: Record<string, number> = {
   events: 2, top_spenders: 3, monthly_vouchers: 3, team_links: 4, expenses: 5, recurring_expenses: 5,
   mom_projects: 6, mom_items: 6, mom_payments: 6, mom_invoices: 6, mom_expenses: 6,
+  mom_workers: 7, mom_assignments: 7, mom_recurring: 7,
 }
 // Kolom yang baru ada sejak versi tertentu. Klien yang lebih lama tidak menerimanya dan tidak boleh menimpanya.
 const NEW_COLUMNS: Record<string, Record<string, number>> = { customers: { email: 2 }, products: { wa_steps: 4 } }

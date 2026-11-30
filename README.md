@@ -12,7 +12,7 @@ Nama "Luna Finance" masih sementara. Logonya cuma tulisan, belum ada logo sunggu
 - **Lunatopup > Data Top Spender**: top spender tiap bulan (peringkat 1 sampai 3) dengan total spend dan kode voucher hadiah. Tombol "Buat kode" memakai pola `T{bulan-1}P{peringkat}XXXX` dan menolak kode yang sudah pernah dipakai. Ada pratinjau email yang disensor untuk poster, hadiah bisa diubah, dan daftar voucher satu bulan bisa disalin sekali klik untuk dipasang di website.
 - **Lunatopup > Data Voucher**: nama voucher default tiap bulan dan berapa kali terpakai, lengkap dengan total, rata-rata, dan bulan terbanyak.
 - **Lunatopup > Data Keuangan > Operasional**: catat biaya usaha (server, iklan, langganan, gaji, dan lain-lain) satu kali, bulanan, atau tahunan, lengkap dengan **tagihan rutin**. Tagihan rutin diingatkan lewat notifikasi desktop 3 hari sebelum dan di hari jatuh tempo, dan tombol **Sudah dibayar** langsung mencatat biayanya lalu memajukan jatuh tempo berikutnya (tanggal 31 kembali ke 31 setelah bulan yang pendek). Tiap biaya dipilih dibayar dari saldo channel mana, atau **di luar saldo aplikasi**. Biaya tahunan dibagi rata ke 12 bulan di laporan. Hanya untuk Lunatopup, belum ada pemisahan per bisnis.
-- **Bisnis > Momentum**: project klien dari inquiry sampai selesai (klien, tanggal acara, lokasi, tenggat serah hasil, paket dan item, diskon), arus kas (uang masuk dari klien dan biaya project atau umum), **invoice klien** (DP 30%, pelunasan, pembayaran penuh, atau termin lain) dengan nomor otomatis `INV/MOM/tahun/bulan/urut`, **PDF invoice** yang dibuat di komputer sendiri, teks **WhatsApp** siap kirim, dan laporan bulanan atau tahunan + ekspor CSV. Menandai invoice lunas otomatis mencatat pembayarannya di project. Acara dan tenggat serah hasil otomatis masuk ke kalender Pribadi (kategori Momentum). Invoice yang sudah dikirim diingatkan lewat notifikasi desktop H-1, di hari jatuh tempo, lalu tiap hari bila terlambat. Nama usaha, alamat, rekening, logo, awalan nomor, dan persen DP diatur di **Identitas invoice**.
+- **Bisnis > Momentum**: project klien dari inquiry sampai selesai (klien, tanggal acara, lokasi, tenggat serah hasil, paket dan item, diskon), arus kas (uang masuk dari klien dan biaya project atau umum), **invoice klien** (DP 30%, pelunasan, pembayaran penuh, atau termin lain) dengan nomor otomatis `INV/MOM/tahun/bulan/urut`, **PDF invoice** yang dibuat di komputer sendiri, teks **WhatsApp** siap kirim, dan laporan bulanan atau tahunan + ekspor CSV. Menandai invoice lunas otomatis mencatat pembayarannya di project. Acara dan tenggat serah hasil otomatis masuk ke kalender Pribadi (kategori Momentum). Invoice yang sudah dikirim diingatkan lewat notifikasi desktop H-1, di hari jatuh tempo, lalu tiap hari bila terlambat. **Worker** punya data kontak dan rekening, lalu ditugaskan ke project dengan peran, tanggal kerja, dan honor. Menandai honor **dibayar** otomatis mencatat biaya "Honor crew" di project itu, jadi laba project ikut berkurang, dan membatalkannya menghapus biaya tersebut lagi. **Slip honor** per worker per bulan (PDF dan teks WhatsApp) dibuat saat dibutuhkan dari data penugasan. Momentum juga punya **tagihan rutin** sendiri (bulanan atau tahunan) yang diingatkan lewat notifikasi dan tampil di dashboard. Nama usaha, alamat, rekening, logo, awalan nomor, dan persen DP diatur di **Identitas invoice**.
 - PIN, tema terang/gelap/ikut Windows, cadangan harian otomatis (30 terakhir), backup dan restore manual, ikon tray.
 - **Buka otomatis** bersama Windows (ala Steam): jendela langsung terbuka saat Windows menyala, supaya ingat mencatat. Diatur di Pengaturan, Aplikasi desktop. Kalau gagal, pesan error aslinya ditampilkan di sana.
 - **Notifikasi desktop Windows** untuk pengingat kegiatan dan langganan customer yang hampir habis. Tombol **Tes notifikasi** di Pengaturan untuk mengecek.
@@ -98,7 +98,8 @@ Nilai project   = jumlah (jumlah x harga satuan) semua item - diskon
 Sisa tagihan    = nilai project - pembayaran klien yang sudah masuk
 DP              = persen DP (bawaan 30%) x nilai project, dibulatkan ke rupiah
 Pelunasan       = sisa tagihan saat invoice dibuat
-Laba project    = nilai project - biaya yang dikaitkan ke project
+Laba project    = nilai project - biaya yang dikaitkan ke project (termasuk honor yang sudah dibayar)
+Honor           = belum dibayar sampai ditandai dibayar; baru saat itu jadi biaya Honor crew
 Laba bersih     = uang masuk bulan itu - biaya bulan itu   (per tanggal bayar)
 ```
 
@@ -109,7 +110,7 @@ Identitas invoice (termasuk logo) disimpan di komputer ini dan ikut berkas cadan
 ## Perintah lain
 
 ```
-npm test       # 215 tes (parser nominal, profit, utang, premium, kalender dan pengingat, template dan langkah, nomor WhatsApp, backup, sinkron, top spender, voucher, sensor, biaya operasional dan tagihan rutin, Momentum: project, pembayaran, invoice, pengingat, PDF, CSV)
+npm test       # 248 tes (parser nominal, profit, utang, premium, kalender dan pengingat, template dan langkah, nomor WhatsApp, backup, sinkron, top spender, voucher, sensor, biaya operasional dan tagihan rutin, Momentum: project, pembayaran, invoice, pengingat, PDF, CSV, worker, honor, slip, tagihan rutin Momentum)
 npm run build  # cek tipe + build web
 ```
 
@@ -139,13 +140,13 @@ Setelah secret terisi, buka sekali `https://<project>.supabase.co/functions/v1/t
 
 Perintah bot: `/piutang Budi 200rb`, `/utang Budi 200rb`, `/terima Budi 50rb`, `/bayar Budi 50rb`, `/saldo [nama]`, `/daftar`, `/bantuan`. Catatan lewat bot ikut menghitung profit hari itu setelah aplikasi sinkron.
 
-Klien lama (0.2.0) tetap bisa sinkron: fungsi `sync` mengenali versi klien lewat field `v`, tidak mengirim tabel `events` dan kolom `email` ke klien lama, dan tidak membiarkannya menimpa email yang sudah terisi. Versi klien dikirim lewat field `v` (0.2.0 tanpa `v`, 0.3.0 = 2, 0.4.0 = 3, 0.5.0 = 4, 0.6.0 = 5, 0.7.0 = 6). Tabel `top_spenders` dan `monthly_vouchers` hanya dikirim ke klien v3 ke atas, tabel `team_links` dan kolom `products.wa_steps` hanya ke klien v4, tabel `expenses` dan `recurring_expenses` hanya ke klien v5, lima tabel Momentum (`mom_projects`, `mom_items`, `mom_payments`, `mom_invoices`, `mom_expenses`) hanya ke klien v6. Kolom baru yang tidak dikenal klien lama tidak ikut dikirim dan tidak ditimpa (parameter `keep` pada `sync_push`). Migrasi ada di `supabase/migrations`.
+Klien lama (0.2.0) tetap bisa sinkron: fungsi `sync` mengenali versi klien lewat field `v`, tidak mengirim tabel `events` dan kolom `email` ke klien lama, dan tidak membiarkannya menimpa email yang sudah terisi. Versi klien dikirim lewat field `v` (0.2.0 tanpa `v`, 0.3.0 = 2, 0.4.0 = 3, 0.5.0 = 4, 0.6.0 = 5, 0.7.0 = 6, 0.8.0 = 7). Tabel `top_spenders` dan `monthly_vouchers` hanya dikirim ke klien v3 ke atas, tabel `team_links` dan kolom `products.wa_steps` hanya ke klien v4, tabel `expenses` dan `recurring_expenses` hanya ke klien v5, lima tabel Momentum (`mom_projects`, `mom_items`, `mom_payments`, `mom_invoices`, `mom_expenses`) hanya ke klien v6, tiga tabel Momentum berikutnya (`mom_workers`, `mom_assignments`, `mom_recurring`) hanya ke klien v7. Kolom baru yang tidak dikenal klien lama tidak ikut dikirim dan tidak ditimpa (parameter `keep` pada `sync_push`). Migrasi ada di `supabase/migrations`.
 
 Aturan konflik sinkron: catatan dengan waktu ubah terbaru menang. Salah catat di bot dikoreksi lewat aplikasi desktop.
 
 ## Belum ada
 
 - Logo dan nama final untuk aplikasi ini sendiri (logo invoice Momentum bisa diunggah di Identitas invoice).
-- Momentum: data worker, penugasan, dan invoice atau slip honor worker belum ada (direncanakan di 0.8.0), begitu juga tagihan rutin khusus Momentum. Bot Telegram belum menyentuh Momentum.
+- Momentum: slip honor dibuat saat dibutuhkan dan tidak menyimpan nomor slip. Bot Telegram belum menyentuh Momentum.
 - Bot belum bisa mengisi saldo channel atau menampilkan profit, hanya utang-piutang.
 - Aplikasi ini belum pernah dijalankan di Windows asli. Seluruh logika dan tampilan sudah dites di browser, tapi bagian cangkang desktop (tray, buka otomatis, notifikasi, jendela kustom) baru bisa dibuktikan setelah build pertama di Windows. Kalau ada yang error di sana, kirim pesan errornya.

@@ -7,6 +7,7 @@ export const SYNC_TABLES = [
   'debts', 'debt_payments', 'products', 'product_variants', 'customers', 'subscriptions', 'events',
   'top_spenders', 'monthly_vouchers', 'team_links', 'expenses', 'recurring_expenses',
   'mom_projects', 'mom_items', 'mom_payments', 'mom_invoices', 'mom_expenses',
+  'mom_workers', 'mom_assignments', 'mom_recurring',
 ] as const
 
 export const DEFAULT_SYNC_URL = 'https://qsekvshirabzgsrgyxzk.supabase.co'
@@ -129,7 +130,7 @@ export async function syncNow(db: Db, cfg: SyncConfig, doFetch: Fetch = fetch): 
       res = await doFetch(`${cfg.url}/functions/v1/sync`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-sync-key': cfg.key },
-        body: JSON.stringify({ v: 6, push, since }),
+        body: JSON.stringify({ v: 7, push, since }),
       })
     } catch {
       throw new Error('Tidak bisa terhubung ke cloud. Cek koneksi internet.')

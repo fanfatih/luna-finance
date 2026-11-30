@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Pencil, Plus, ReceiptText, Settings2, Trash2 } from 'lucide-react'
+import { ArrowLeft, Pencil, Plus, ReceiptText, Settings2, Trash2, Undo2, Wallet } from 'lucide-react'
 import { useApp, useAsync } from '@/app/context'
 import {
   Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, IconButton, Loading, Money, PageHeader, Segmented, Select, Table, TD, TH,
@@ -9,12 +9,15 @@ import {
   deleteMomExpense, deletePayment, deleteProject, getProjectRow, listItems, listProjectExpenses, listProjectInvoices,
   listProjectPayments, listProjects, paymentKindLabel, setStage, type Invoice, type MomExpense, type Payment,
 } from '@/db/momentum'
+import { deleteAssignment, listProjectAssignments, unpayAssignment, type Assignment } from '@/db/workers'
 import { formatDate, todayStr } from '@/lib/date'
 import { invoiceKindLabel, invoiceState, momCategoryLabel, remaining, STAGES } from '@/lib/momentum'
 import { rupiah } from '@/lib/money'
+import { errText } from '@/lib/reminders'
 import { IdentityDialog, InvoiceDetailDialog, InvoiceFormDialog } from './invoice-dialogs'
 import { PayBadge, StageBadge } from './parts'
 import { MomExpenseDialog, PaymentDialog, ProjectDialog } from './project-dialogs'
+import { AssignDialog, PayHonorDialog } from './worker-dialogs'
 
 type Filter = 'jalan' | 'selesai' | 'batal' | 'semua'
 
@@ -125,12 +128,18 @@ function ProjectDetail({ id }: { id: string }) {
   const [invOpen, setInvOpen] = useState(false)
   const [viewInv, setViewInv] = useState<string | null>(null)
   const [identOpen, setIdentOpen] = useState(false)
+  const [assignOpen, setAssignOpen] = useState(false)
+  const [editAssign, setEditAssign] = useState<Assignment | null>(null)
+  const [delAssign, setDelAssign] = useState<Assignment | null>(null)
+  const [undoAssign, setUndoAssign] = useState<Assignment | null>(null)
+  const [payAssign, setPayAssign] = useState<Assignment[] | null>(null)
 
   const data = useAsync(async () => {
-    const [row, items, payments, costs, invoices] = await Promise.all([
+    const [row, items, payments, costs, invoices, team] = await Promise.all([
       getProjectRow(db, id), listItems(db, id), listProjectPayments(db, id), listProjectExpenses(db, id), listProjectInvoices(db, id),
+      listProjectAssignments(db, id),
     ])
-    return { row, items, payments, costs, invoices }
+    return { row, items, payments, costs, invoices, team }
   }, [id])
 
   const toList = () => go({ name: 'momentum', tab: 'project' })
@@ -138,7 +147,7 @@ function ProjectDetail({ id }: { id: string }) {
   if (data.loading && !data.data) return <Loading />
   if (data.error) return <ErrorState message={data.error} onRetry={data.reload} />
   if (!data.data) return null
-  const { row: p, items, payments, costs, invoices } = data.data
+  const { row: p, items, payments, costs, invoices, team } = data.data
   if (!p) {
     return (
       <EmptyState
@@ -298,6 +307,55 @@ function ProjectDetail({ id }: { id: string }) {
         )}
       </section>
 
+      <section aria-labelledby="pd-team" className="mb-8">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="pd-team" className="text-lg font-semibold">Tim dan honor</h2>
+          <Button onClick={() => setAssignOpen(true)}><Plus className="size-4" aria-hidden="true" /> Tugaskan worker</Button>
+        </div>
+        {team.length === 0 ? (
+          <Card className="p-5"><p className="text-muted">Belum ada worker di project ini. Tugaskan videografer, fotografer, atau editor beserta honornya. Honor jadi biaya project saat kamu tandai sudah ditransfer.</p></Card>
+        ) : (
+          <Table label="Tim project">
+            <thead><tr><TH>Worker</TH><TH>Tanggal kerja</TH><TH right>Honor</TH><TH>Status</TH><TH right>Aksi</TH></tr></thead>
+            <tbody>
+              {team.map((a) => (
+                <tr key={a.id}>
+                  <TD>
+                    <button type="button" onClick={() => go({ name: 'momentum', tab: 'worker', id: a.worker_id })} className="text-left font-medium hover:underline">{a.worker_name ?? 'Worker dihapus'}</button>
+                    <div className="text-[13px] text-muted">{a.role}{a.note ? `. ${a.note}` : ''}</div>
+                  </TD>
+                  <TD className="whitespace-nowrap">{formatDate(a.date)}</TD>
+                  <TD right><span className="num">{rupiah(a.fee)}</span></TD>
+                  <TD>
+                    {a.paid_date
+                      ? <><Badge tone="success">Dibayar</Badge><div className="mt-1 text-[13px] text-muted">{formatDate(a.paid_date)}</div></>
+                      : <Badge tone="warn">Belum dibayar</Badge>}
+                  </TD>
+                  <TD right>
+                    <div className="flex justify-end gap-1">
+                      {a.paid_date ? (
+                        <IconButton label={`Batalkan pembayaran honor ${a.worker_name}`} className="size-8" onClick={() => setUndoAssign(a)}><Undo2 className="size-4" aria-hidden="true" /></IconButton>
+                      ) : (
+                        <>
+                          <IconButton label={`Tandai honor ${a.worker_name} dibayar`} className="size-8" onClick={() => setPayAssign([a])}><Wallet className="size-4" aria-hidden="true" /></IconButton>
+                          <IconButton label={`Ubah penugasan ${a.worker_name}`} className="size-8" onClick={() => setEditAssign(a)}><Pencil className="size-4" aria-hidden="true" /></IconButton>
+                          <IconButton label={`Hapus penugasan ${a.worker_name}`} className="size-8" onClick={() => setDelAssign(a)}><Trash2 className="size-4" aria-hidden="true" /></IconButton>
+                        </>
+                      )}
+                    </div>
+                  </TD>
+                </tr>
+              ))}
+              <tr>
+                <TD colSpan={2} className="font-semibold">Total honor tim</TD>
+                <TD right><span className="num font-semibold">{rupiah(team.reduce((x, a) => x + a.fee, 0))}</span></TD>
+                <TD colSpan={2} className="text-[13px] text-muted">Belum dibayar {rupiah(team.filter((a) => !a.paid_date).reduce((x, a) => x + a.fee, 0))}</TD>
+              </tr>
+            </tbody>
+          </Table>
+        )}
+      </section>
+
       <section aria-labelledby="pd-cost">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 id="pd-cost" className="text-lg font-semibold">Biaya project</h2>
@@ -336,6 +394,9 @@ function ProjectDetail({ id }: { id: string }) {
       {editPay && <PaymentDialog open onClose={() => setEditPay(null)} projectId={p.id} payment={editPay} />}
       <MomExpenseDialog open={costOpen} onClose={() => setCostOpen(false)} projectId={p.id} />
       {editCost && <MomExpenseDialog open onClose={() => setEditCost(null)} projectId={p.id} expense={editCost} />}
+      <AssignDialog open={assignOpen} onClose={() => setAssignOpen(false)} projectId={p.id} defaultDate={p.event_date} />
+      {editAssign && <AssignDialog open onClose={() => setEditAssign(null)} projectId={p.id} assignment={editAssign} />}
+      {payAssign && <PayHonorDialog open onClose={() => setPayAssign(null)} items={payAssign} />}
       <InvoiceFormDialog open={invOpen} onClose={() => setInvOpen(false)} projectId={p.id} onSaved={setViewInv} />
       {viewInv && <InvoiceDetailDialog id={viewInv} onClose={() => setViewInv(null)} />}
       <IdentityDialog open={identOpen} onClose={() => setIdentOpen(false)} />
@@ -343,7 +404,7 @@ function ProjectDetail({ id }: { id: string }) {
       <ConfirmDialog
         open={delOpen} onClose={() => setDelOpen(false)} danger confirmLabel="Hapus project"
         title="Hapus project ini?"
-        body={`${p.name} beserta item dan invoicenya akan dihapus, dan acaranya hilang dari kalender. Project yang sudah punya pembayaran atau biaya tidak bisa dihapus, ubah tahapnya jadi Batal.`}
+        body={`${p.name} beserta item, invoice, dan penugasan worker yang belum dibayar akan dihapus, dan acaranya hilang dari kalender. Project yang sudah punya pembayaran atau biaya (termasuk honor yang sudah dibayar) tidak bisa dihapus, ubah tahapnya jadi Batal.`}
         onConfirm={async () => {
           try {
             await deleteProject(db, p.id)
@@ -355,6 +416,24 @@ function ProjectDetail({ id }: { id: string }) {
             setDelOpen(false)
             toast(e instanceof Error ? e.message : 'Gagal menghapus.', 'error')
           }
+        }}
+      />
+      <ConfirmDialog
+        open={!!delAssign} onClose={() => setDelAssign(null)} danger confirmLabel="Hapus penugasan"
+        title="Hapus penugasan ini?"
+        body={delAssign ? `${delAssign.worker_name} dilepas dari ${p.name}. Honor ${rupiah(delAssign.fee)} yang belum dibayar ikut hilang.` : ''}
+        onConfirm={async () => {
+          if (!delAssign) return
+          try { await deleteAssignment(db, delAssign.id); setDelAssign(null); bump(); toast('Penugasan dihapus.') } catch (e) { setDelAssign(null); toast(errText(e), 'error') }
+        }}
+      />
+      <ConfirmDialog
+        open={!!undoAssign} onClose={() => setUndoAssign(null)} danger confirmLabel="Batalkan pembayaran"
+        title="Batalkan pembayaran honor?"
+        body={undoAssign ? `Honor ${rupiah(undoAssign.fee)} untuk ${undoAssign.worker_name} kembali jadi belum dibayar, dan catatan biayanya di project ini dihapus.` : ''}
+        onConfirm={async () => {
+          if (!undoAssign) return
+          try { await unpayAssignment(db, undoAssign.id); setUndoAssign(null); bump(); toast('Pembayaran honor dibatalkan.') } catch (e) { setUndoAssign(null); toast(errText(e), 'error') }
         }}
       />
       <ConfirmDialog

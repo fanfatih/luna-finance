@@ -1,18 +1,21 @@
 import { useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2, Wallet } from 'lucide-react'
 import { useApp, useAsync } from '@/app/context'
 import {
-  Button, Card, ConfirmDialog, EmptyState, ErrorState, IconButton, Loading, Money, PageHeader, Table, TD, TH, useToast,
+  Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, IconButton, Loading, Money, PageHeader, Table, TD, TH, useToast,
 } from '@/components/ui'
 import {
   deleteMomExpense, deletePayment, listMomExpenses, listPayments, monthCosts, monthIncome, paymentKindLabel,
   type MomExpense, type Payment,
 } from '@/db/momentum'
+import { deleteMomBill, listMomBills, type MomBill } from '@/db/workers'
 import { formatDate, monthLabel, todayStr } from '@/lib/date'
+import { billStatus, periodText } from '@/lib/expense'
 import { momCategoryLabel } from '@/lib/momentum'
 import { rupiah } from '@/lib/money'
 import { MonthNav } from './parts'
 import { MomExpenseDialog, PaymentDialog } from './project-dialogs'
+import { MomBillDialog, PayMomBillDialog } from './worker-dialogs'
 
 export function Keuangan() {
   const { db, bump, go } = useApp()
@@ -24,20 +27,24 @@ export function Keuangan() {
   const [costOpen, setCostOpen] = useState(false)
   const [editCost, setEditCost] = useState<MomExpense | null>(null)
   const [delCost, setDelCost] = useState<MomExpense | null>(null)
+  const [billOpen, setBillOpen] = useState(false)
+  const [editBill, setEditBill] = useState<MomBill | null>(null)
+  const [payBill, setPayBill] = useState<MomBill | null>(null)
+  const [delBill, setDelBill] = useState<MomBill | null>(null)
 
   const data = useAsync(async () => {
     const from = month + '-01'
     const to = month + '-31'
-    const [payments, expenses, costs, income] = await Promise.all([
-      listPayments(db, from, to), listMomExpenses(db, from, to), monthCosts(db, month), monthIncome(db, month),
+    const [payments, expenses, costs, income, bills] = await Promise.all([
+      listPayments(db, from, to), listMomExpenses(db, from, to), monthCosts(db, month), monthIncome(db, month), listMomBills(db),
     ])
-    return { payments, expenses, costs, income }
+    return { payments, expenses, costs, income, bills }
   }, [month])
 
   if (data.loading && !data.data) return <Loading />
   if (data.error) return <ErrorState message={data.error} onRetry={data.reload} />
   if (!data.data) return null
-  const { payments, expenses, costs, income } = data.data
+  const { payments, expenses, costs, income, bills } = data.data
   const net = income - costs.total
   const paidOut = expenses.reduce((a, e) => a + e.amount, 0)
 
@@ -110,6 +117,46 @@ export function Keuangan() {
         )}
       </section>
 
+      <section aria-labelledby="kk-bill" className="mb-8">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="kk-bill" className="text-lg font-semibold">Tagihan rutin</h2>
+          <Button onClick={() => setBillOpen(true)}><Plus className="size-4" aria-hidden="true" /> Tagihan rutin</Button>
+        </div>
+        {bills.length === 0 ? (
+          <Card className="p-5"><p className="text-muted">Belum ada tagihan rutin. Catat langganan editing, domain, atau penyimpanan cloud supaya diingatkan sebelum jatuh tempo.</p></Card>
+        ) : (
+          <Table label="Tagihan rutin Momentum">
+            <thead><tr><TH>Tagihan</TH><TH>Siklus</TH><TH>Jatuh tempo</TH><TH right>Nominal</TH><TH right>Aksi</TH></tr></thead>
+            <tbody>
+              {bills.map((b) => {
+                const st = billStatus(b.next_due, todayStr())
+                return (
+                  <tr key={b.id}>
+                    <TD>
+                      <div className="font-medium">{b.name}</div>
+                      <div className="text-[13px] text-muted">{momCategoryLabel(b.category)}</div>
+                    </TD>
+                    <TD>{periodText(b.period, b.next_due, b.anchor_day)}</TD>
+                    <TD className="whitespace-nowrap">
+                      {formatDate(b.next_due)}
+                      <div className="mt-1"><Badge tone={st.state === 'terlambat' ? 'danger' : st.state === 'nanti' ? 'neutral' : 'warn'}>{st.label}</Badge></div>
+                    </TD>
+                    <TD right><span className="num">{rupiah(b.amount)}</span></TD>
+                    <TD right>
+                      <div className="flex justify-end gap-1">
+                        <IconButton label={`Catat ${b.name} dibayar`} className="size-8" onClick={() => setPayBill(b)}><Wallet className="size-4" aria-hidden="true" /></IconButton>
+                        <IconButton label={`Ubah tagihan ${b.name}`} className="size-8" onClick={() => setEditBill(b)}><Pencil className="size-4" aria-hidden="true" /></IconButton>
+                        <IconButton label={`Hapus tagihan ${b.name}`} className="size-8" onClick={() => setDelBill(b)}><Trash2 className="size-4" aria-hidden="true" /></IconButton>
+                      </div>
+                    </TD>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </Table>
+        )}
+      </section>
+
       <section aria-labelledby="kk-out">
         <h2 id="kk-out" className="mb-3 text-lg font-semibold">Biaya</h2>
         {costs.byCategory.length > 0 && (
@@ -167,8 +214,17 @@ export function Keuangan() {
 
       <PaymentDialog open={payOpen} onClose={() => setPayOpen(false)} />
       {editPay && <PaymentDialog open onClose={() => setEditPay(null)} payment={editPay} />}
+      <MomBillDialog open={billOpen} onClose={() => setBillOpen(false)} />
+      {editBill && <MomBillDialog open onClose={() => setEditBill(null)} bill={editBill} />}
+      {payBill && <PayMomBillDialog bill={payBill} onClose={() => setPayBill(null)} />}
       <MomExpenseDialog open={costOpen} onClose={() => setCostOpen(false)} />
       {editCost && <MomExpenseDialog open onClose={() => setEditCost(null)} expense={editCost} />}
+      <ConfirmDialog
+        open={!!delBill} onClose={() => setDelBill(null)} danger confirmLabel="Hapus"
+        title="Hapus tagihan rutin ini?"
+        body={delBill ? `${delBill.name} tidak lagi diingatkan. Biaya yang sudah pernah dicatat tetap ada.` : ''}
+        onConfirm={async () => { if (delBill) { await deleteMomBill(db, delBill.id); setDelBill(null); bump(); toast('Tagihan rutin dihapus.') } }}
+      />
       <ConfirmDialog
         open={!!delPay} onClose={() => setDelPay(null)} danger confirmLabel="Hapus"
         title="Hapus pembayaran ini?"
