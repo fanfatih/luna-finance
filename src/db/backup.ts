@@ -9,6 +9,7 @@ export const TABLES = [
   'top_spenders', 'monthly_vouchers', 'team_links', 'expenses', 'recurring_expenses',
   'mom_projects', 'mom_items', 'mom_payments', 'mom_invoices', 'mom_expenses',
   'mom_workers', 'mom_assignments', 'mom_recurring',
+  'mah_pillars', 'mah_posts', 'mah_snippets', 'mah_weekly', 'mah_inquiries',
 ] as const
 
 /** Tabel yang boleh tidak ada di berkas cadangan lama (dibuat setelah rilis pertama). */
@@ -16,6 +17,7 @@ const OPTIONAL: readonly string[] = [
   'events', 'top_spenders', 'monthly_vouchers', 'team_links', 'expenses', 'recurring_expenses',
   'mom_projects', 'mom_items', 'mom_payments', 'mom_invoices', 'mom_expenses',
   'mom_workers', 'mom_assignments', 'mom_recurring',
+  'mah_pillars', 'mah_posts', 'mah_snippets', 'mah_weekly', 'mah_inquiries',
 ]
 
 export interface BackupFile {

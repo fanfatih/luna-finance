@@ -14,6 +14,7 @@ import { Beranda, Bisnis, Lunatopup } from '@/screens/Menus'
 import { Settings } from '@/screens/Settings'
 import { Setup } from '@/screens/Setup'
 import { Keuangan } from '@/screens/keuangan'
+import { Mahesa } from '@/screens/mahesa'
 import { Momentum } from '@/screens/momentum'
 import { Premium } from '@/screens/premium'
 import { Pribadi } from '@/screens/pribadi'
@@ -109,6 +110,7 @@ function Ready({ initialKey }: { initialKey: CryptoKey | null }) {
       {route.name === 'keuangan' && <Keuangan tab={route.tab} date={route.date} />}
       {route.name === 'premium' && <Premium tab={route.tab} />}
       {route.name === 'momentum' && <Momentum tab={route.tab} projectId={route.id} />}
+      {route.name === 'mahesa' && <Mahesa tab={route.tab} />}
       {route.name === 'pribadi' && <Pribadi />}
       {route.name === 'topspender' && <TopSpenderPage />}
       {route.name === 'voucher' && <VouchersPage />}

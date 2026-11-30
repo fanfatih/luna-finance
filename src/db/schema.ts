@@ -164,6 +164,35 @@ const MIGRATIONS: string[][] = [
       anchor_day INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
     `CREATE INDEX IF NOT EXISTS idx_mom_recurring_due ON mom_recurring(next_due)`,
   ],
+  // v8: Mahesa (media sosial Instagram dan TikTok). Konten, pilar, bank caption dan hashtag,
+  // insight akun mingguan, dan inquiry calon klien. Angka insight per posting disimpan di baris konten.
+  [
+    `CREATE TABLE IF NOT EXISTS mah_pillars (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT,
+      updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS mah_posts (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, pillar_id TEXT,
+      platform TEXT NOT NULL DEFAULT 'instagram', format TEXT NOT NULL DEFAULT 'reel',
+      stage TEXT NOT NULL DEFAULT 'ide', post_date TEXT, post_time TEXT,
+      brief TEXT, caption TEXT, hashtags TEXT, link TEXT,
+      views INTEGER, reach INTEGER, likes INTEGER, comments INTEGER, shares INTEGER, saves INTEGER,
+      note TEXT, updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS idx_mah_posts_date ON mah_posts(post_date)`,
+    `CREATE INDEX IF NOT EXISTS idx_mah_posts_pillar ON mah_posts(pillar_id)`,
+    `CREATE TABLE IF NOT EXISTS mah_snippets (
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+      updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS mah_weekly (
+      id TEXT PRIMARY KEY, week_start TEXT NOT NULL, platform TEXT NOT NULL,
+      followers INTEGER, reach INTEGER, note TEXT,
+      updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS idx_mah_weekly_week ON mah_weekly(week_start)`,
+    `CREATE TABLE IF NOT EXISTS mah_inquiries (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT, source TEXT NOT NULL DEFAULT 'wa',
+      event_date TEXT, interest TEXT, stage TEXT NOT NULL DEFAULT 'tanya', follow_up TEXT, note TEXT,
+      updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS idx_mah_inquiries_follow ON mah_inquiries(follow_up)`,
+  ],
 ]
 
 export async function migrate(db: Db): Promise<void> {

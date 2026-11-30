@@ -87,7 +87,7 @@ export function Bisnis() {
           { title: 'Lunatopup', desc: 'Keuangan harian, utang piutang, biaya operasional, dan laporan.', icon: <Wallet className="size-5" />, onClick: () => go({ name: 'lunatopup' }) },
           { title: 'Lunapremium App', desc: 'Pricelist, customer, dan rekap langganan aplikasi premium.', icon: <AppWindow className="size-5" />, onClick: () => go({ name: 'premium', tab: 'rekap' }) },
           { title: 'Momentum', desc: 'Project klien, tim, keuangan, invoice, dan laporan.', icon: <Clapperboard className="size-5" />, onClick: () => go({ name: 'momentum', tab: 'dashboard' }) },
-          { title: 'Mahesa', desc: 'Belum dibuat.', icon: <Landmark className="size-5" />, soon: true },
+          { title: 'Mahesa', desc: 'Kalender konten TikTok dan Instagram, caption, insight, dan inquiry.', icon: <Landmark className="size-5" />, onClick: () => go({ name: 'mahesa', tab: 'ringkasan' }) },
         ]}
       />
     </Narrow>
@@ -213,7 +213,7 @@ export function Beranda() {
                   Bisnis
                   <ChevronRight className="size-5 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </span>
-                <span className="mt-1 block max-w-sm text-white">Lunatopup, Lunapremium, dan Momentum: keuangan, langganan, project, tim, dan invoice.</span>
+                <span className="mt-1 block max-w-sm text-white">Lunatopup, Lunapremium, Momentum, dan Mahesa: keuangan, langganan, project, konten, dan inquiry.</span>
               </span>
             </button>
             <button

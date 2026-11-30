@@ -9,6 +9,7 @@ import type { PinRecord } from '@/lib/crypto'
 
 export type KeuanganTab = 'dashboard' | 'catat' | 'utang' | 'operasional' | 'laporan'
 export type PremiumTab = 'pricelist' | 'customer' | 'rekap' | 'template'
+export type MahesaTab = 'ringkasan' | 'konten' | 'caption' | 'insight' | 'inquiry'
 export type MomentumTab = 'dashboard' | 'project' | 'worker' | 'keuangan' | 'invoice' | 'laporan'
 
 export type Route =
@@ -17,6 +18,7 @@ export type Route =
   | { name: 'lunatopup' }
   | { name: 'keuangan'; tab: KeuanganTab; date?: string }
   | { name: 'premium'; tab: PremiumTab }
+  | { name: 'mahesa'; tab: MahesaTab }
   | { name: 'momentum'; tab: MomentumTab; /** Project atau worker yang langsung dibuka di tabnya. */ id?: string }
   | { name: 'pribadi' }
   | { name: 'topspender' }
@@ -35,6 +37,7 @@ export function parentOf(r: Route): Route | null {
       return { name: 'lunatopup' }
     case 'premium':
     case 'momentum':
+    case 'mahesa':
       return { name: 'bisnis' }
     case 'pribadi':
       return { name: 'beranda' }

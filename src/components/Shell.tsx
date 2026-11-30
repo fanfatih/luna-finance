@@ -13,6 +13,7 @@ export function crumb(r: Route): string {
     case 'keuangan': return 'Data Keuangan'
     case 'premium': return 'Lunapremium App'
     case 'momentum': return 'Momentum'
+    case 'mahesa': return 'Mahesa'
     case 'pribadi': return 'Pribadi'
     case 'topspender': return 'Data Top Spender'
     case 'voucher': return 'Data Voucher'
