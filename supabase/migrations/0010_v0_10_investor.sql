@@ -1,4 +1,4 @@
--- Fitur Investor Lunatopup (klien sinkron v9). BELUM DIJALANKAN: jalankan hanya setelah disetujui pemilik.
+-- Fitur Investor Lunatopup (klien sinkron v9). Sudah dijalankan di project luna-finance pada 2026-12-07 (aman diulang).
 --
 -- Urutan yang aman (sama seperti migrasi sebelumnya):
 --   1. Jalankan file ini di Supabase (SQL Editor, project Luna Finance). Aman diulang (create if not exists, create or replace).

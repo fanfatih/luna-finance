@@ -140,7 +140,7 @@ npm run build  # cek tipe + build web
 - Pengingat dan notifikasi hanya jalan selama aplikasi hidup. Tombol tutup (X) menyembunyikan aplikasi ke tray supaya tetap jalan. Keluar penuh lewat klik kanan ikon tray, pilih **Keluar**.
 - Aplikasi tidak ditandatangani, jadi SmartScreen akan muncul saat pertama install.
 
-## Memasang fitur Investor ke Supabase (belum dijalankan)
+## Memasang fitur Investor ke Supabase (langkah 1 dan 2 sudah dijalankan di project luna-finance pada 2026-12-07)
 
 Fitur Investor memakai enam tabel baru, jadi server perlu diperbarui **sebelum** aplikasi barunya dirilis. Urutannya:
 
