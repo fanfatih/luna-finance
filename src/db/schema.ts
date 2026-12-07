@@ -193,6 +193,41 @@ const MIGRATIONS: string[][] = [
       updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
     `CREATE INDEX IF NOT EXISTS idx_mah_inquiries_follow ON mah_inquiries(follow_up)`,
   ],
+  // v9: Investor Lunatopup. Data dibuat untuk banyak investor, tampilannya baru satu investor.
+  // Setoran dan penarikan punya catatan modal masuk/keluar sendiri di capital_moves (capital_move_id).
+  // Bagi hasil yang "ditambahkan ke modal" hanya catatan buku, bukan uang masuk, jadi tidak membuat capital_moves.
+  // investor_payouts menyimpan angka yang dipakai (params) supaya hitungan lama tidak berubah bila pengaturan diubah.
+  // investor_reports menyimpan salinan laporan yang dikirim (snapshot). investor_settings hanya punya satu baris (id 'main').
+  [
+    `CREATE TABLE IF NOT EXISTS investors (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT, bank TEXT, account_no TEXT, account_name TEXT,
+      joined_date TEXT, note TEXT, updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS investor_deposits (
+      id TEXT PRIMARY KEY, investor_id TEXT NOT NULL, date TEXT NOT NULL, amount INTEGER NOT NULL,
+      channel_id TEXT, note TEXT, capital_move_id TEXT, updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS idx_inv_deposits_investor ON investor_deposits(investor_id)`,
+    `CREATE TABLE IF NOT EXISTS investor_withdrawals (
+      id TEXT PRIMARY KEY, investor_id TEXT NOT NULL, request_date TEXT NOT NULL, effective_date TEXT NOT NULL,
+      amount INTEGER NOT NULL, channel_id TEXT, note TEXT, paid_date TEXT, capital_move_id TEXT,
+      updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS idx_inv_withdrawals_investor ON investor_withdrawals(investor_id)`,
+    `CREATE TABLE IF NOT EXISTS investor_payouts (
+      id TEXT PRIMARY KEY, investor_id TEXT NOT NULL, month TEXT NOT NULL, period_from TEXT NOT NULL, period_to TEXT NOT NULL,
+      manager_capital INTEGER NOT NULL, investor_capital INTEGER NOT NULL, gross_profit INTEGER NOT NULL,
+      burden INTEGER NOT NULL, net_profit INTEGER NOT NULL, weighted INTEGER NOT NULL, share INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'draf' CHECK (status IN ('draf','dikirim','ditambahkan')),
+      recorded_days INTEGER NOT NULL DEFAULT 0, period_days INTEGER NOT NULL DEFAULT 0, params TEXT,
+      sent_date TEXT, added_date TEXT, note TEXT, updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS idx_inv_payouts_investor ON investor_payouts(investor_id, month)`,
+    `CREATE TABLE IF NOT EXISTS investor_reports (
+      id TEXT PRIMARY KEY, payout_id TEXT NOT NULL, investor_id TEXT NOT NULL, month TEXT NOT NULL,
+      created_date TEXT NOT NULL, snapshot TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS idx_inv_reports_payout ON investor_reports(payout_id)`,
+    `CREATE TABLE IF NOT EXISTS investor_settings (
+      id TEXT PRIMARY KEY, manager_capital INTEGER NOT NULL, threshold INTEGER NOT NULL,
+      rate_low_bp INTEGER NOT NULL, rate_high_bp INTEGER NOT NULL, calc_day INTEGER NOT NULL,
+      notice_days INTEGER NOT NULL, default_deposit INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
+  ],
 ]
 
 export async function migrate(db: Db): Promise<void> {

@@ -4,6 +4,7 @@ import { useApp } from '@/app/context'
 import { useToast } from '@/components/ui'
 import { collectDueReminders, reminderText } from '@/db/events'
 import { billReminderText, collectDueBillReminders } from '@/db/expenses'
+import { collectInvestorReminders } from '@/db/investor'
 import { collectInvoiceReminders, invoiceReminderText } from '@/db/momentum'
 import { collectMahesaReminders, inquiryReminderText, postReminderText } from '@/db/mahesa'
 import { collectMomBillReminders, momBillReminderText } from '@/db/workers'
@@ -15,7 +16,7 @@ const EXPIRY_FROM_HOUR = 8
 
 /**
  * Cek pengingat saat aplikasi dibuka (menyusul yang terlewat) lalu tiap menit: kegiatan di kalender,
- * tagihan rutin Lunatopup dan Momentum yang jatuh tempo, invoice klien Momentum yang menunggu bayar, jadwal posting dan follow up inquiry Mahesa, dan langganan yang hampir habis. Semuanya muncul sebagai notifikasi desktop
+ * tagihan rutin Lunatopup dan Momentum yang jatuh tempo, tanggal hitung bagi hasil dan penarikan dana investor, invoice klien Momentum yang menunggu bayar, jadwal posting dan follow up inquiry Mahesa, dan langganan yang hampir habis. Semuanya muncul sebagai notifikasi desktop
  * Windows, jadi tetap terlihat saat jendela disembunyikan ke tray. Detak dari sisi Rust ikut memicu pengecekan karena
  * timer webview diperlambat saat jendela tersembunyi.
  */
@@ -50,6 +51,12 @@ export function useReminders() {
           const { title, body } = billReminderText(r)
           const native = await notifyNative(title, body)
           if (!native || document.visibilityState === 'visible') toast(`${title}. ${body}`)
+        }
+
+        for (const r of await collectInvestorReminders(db, now)) {
+          if (!alive) return
+          const native = await notifyNative(r.title, r.body)
+          if (!native || document.visibilityState === 'visible') toast(`${r.title}. ${r.body}`)
         }
 
         for (const r of await collectInvoiceReminders(db, now)) {

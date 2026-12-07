@@ -15,6 +15,7 @@ export function crumb(r: Route): string {
     case 'momentum': return 'Momentum'
     case 'mahesa': return 'Mahesa'
     case 'pribadi': return 'Pribadi'
+    case 'investor': return 'Data Investor'
     case 'topspender': return 'Data Top Spender'
     case 'voucher': return 'Data Voucher'
     case 'pengaturan': return 'Pengaturan'

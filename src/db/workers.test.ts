@@ -298,7 +298,7 @@ describe('cadangan dan sinkron', () => {
     let clock = 1000
     const fetchFake = (async (_u: unknown, init: RequestInit) => {
       const body = JSON.parse(String(init.body)) as { v: number; push: Record<string, Record<string, unknown>[]>; since: Record<string, string> }
-      expect(body.v).toBe(8)
+      expect(body.v).toBe(9)
       clock += 1
       for (const [t, rows] of Object.entries(body.push)) {
         tables[t] ??= new Map()

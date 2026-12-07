@@ -14,6 +14,7 @@ Nama "Luna Finance" masih sementara. Logonya cuma tulisan, belum ada logo sunggu
 - **Lunatopup > Data Voucher**: nama voucher default tiap bulan dan berapa kali terpakai, lengkap dengan total, rata-rata, dan bulan terbanyak.
 - **Lunatopup > Data Keuangan > Operasional**: catat biaya usaha (server, iklan, langganan, gaji, dan lain-lain) satu kali, bulanan, atau tahunan, lengkap dengan **tagihan rutin**. Tagihan rutin diingatkan lewat notifikasi desktop 3 hari sebelum dan di hari jatuh tempo, dan tombol **Sudah dibayar** langsung mencatat biayanya lalu memajukan jatuh tempo berikutnya (tanggal 31 kembali ke 31 setelah bulan yang pendek). Tiap biaya dipilih dibayar dari saldo channel mana, atau **di luar saldo aplikasi**. Biaya tahunan dibagi rata ke 12 bulan di laporan. Hanya untuk Lunatopup, belum ada pemisahan per bisnis.
 - **Bisnis > Momentum**: project klien dari inquiry sampai selesai (klien, tanggal acara, lokasi, tenggat serah hasil, paket dan item, diskon), arus kas (uang masuk dari klien dan biaya project atau umum), **invoice klien** (DP 30%, pelunasan, pembayaran penuh, atau termin lain) dengan nomor otomatis `INV/MOM/tahun/bulan/urut`, **PDF invoice** yang dibuat di komputer sendiri, teks **WhatsApp** siap kirim, dan laporan bulanan atau tahunan + ekspor CSV. Menandai invoice lunas otomatis mencatat pembayarannya di project. Acara dan tenggat serah hasil otomatis masuk ke kalender Pribadi (kategori Momentum). Invoice yang sudah dikirim diingatkan lewat notifikasi desktop H-1, di hari jatuh tempo, lalu tiap hari bila terlambat. **Worker** punya data kontak dan rekening, lalu ditugaskan ke project dengan peran, tanggal kerja, dan honor. Menandai honor **dibayar** otomatis mencatat biaya "Honor crew" di project itu, jadi laba project ikut berkurang, dan membatalkannya menghapus biaya tersebut lagi. **Slip honor** per worker per bulan (PDF dan teks WhatsApp) dibuat saat dibutuhkan dari data penugasan. Momentum juga punya **tagihan rutin** sendiri (bulanan atau tahunan) yang diingatkan lewat notifikasi dan tampil di dashboard. Nama usaha, alamat, rekening, logo, awalan nomor, dan persen DP diatur di **Identitas invoice**.
+- **Lunatopup > Data Investor** *(fitur baru, belum dirilis, ada di cabang `fitur/investor`)*: catat investor, **setoran** (otomatis jadi modal masuk, bukan profit) dan **penarikan** dengan tanggal berlaku (bawaan 3 hari setelah permintaan; uangnya baru tercatat sebagai modal keluar saat ditandai dibayar). Tiap bulan, **Bagi hasil** dihitung dari profit bersih (profit harian dikurangi biaya operasional) dengan rumus di bawah, disimpan sebagai **draf**, dicek, ditandai **terkirim** (salinan laporan disimpan dan tidak berubah lagi), lalu **ditambahkan ke modal** investor (catatan buku saja, tidak ada uang bergerak). Laporan bulanan berupa **PDF** dan teks **WhatsApp** (pola yang sama dengan invoice Momentum, memakai Identitas invoice untuk nama dan logo). Kamu yang mengirimnya sendiri, aplikasi tidak mengirim apa pun. Ada **ekspor CSV** riwayat dana, **ringkasan kesepakatan** (PDF, bukan nasihat hukum), dan **pengingat** notifikasi desktop untuk tanggal hitung dan penarikan yang jatuh tempo. Semua angka kesepakatan (modal pengelola, batas profit, persen, tanggal hitung, lama pemberitahuan, usulan setoran) bisa diubah di **Pengaturan investor**.
 - PIN, tema terang/gelap/ikut Windows, cadangan harian otomatis (30 terakhir), backup dan restore manual, ikon tray.
 - **Buka otomatis** bersama Windows (ala Steam): jendela langsung terbuka saat Windows menyala, supaya ingat mencatat. Diatur di Pengaturan, Aplikasi desktop. Kalau gagal, pesan error aslinya ditampilkan di sana.
 - **Notifikasi desktop Windows** untuk pengingat kegiatan dan langganan customer yang hampir habis. Tombol **Tes notifikasi** di Pengaturan untuk mengecek.
@@ -49,6 +50,23 @@ Profit bersih bulan = jumlah profit harian (profit kotor) - beban operasional bu
 ```
 
 Biaya tahunan (misalnya domain) dibagi rata ke 12 bulan mulai bulan dibayar, sisa pembagian masuk ke bulan-bulan paling awal. Laporan punya tampilan **Bulanan** dan **Tahunan**.
+
+### Bagi hasil investor
+
+```
+Profit bersih bulan  = jumlah profit harian di periode - biaya operasional bulan itu
+Porsi investor       = modal investor / (modal pengelola + modal investor)
+Bagian tingkat 1     = min(profit bersih, batas) x persen tingkat 1      (bawaan batas Rp1.000.000, 30%)
+Bagian tingkat 2     = (profit bersih - batas) x persen tingkat 2        (bawaan 40%), hanya bila di atas batas
+Bagi hasil investor  = porsi investor x (bagian tingkat 1 + bagian tingkat 2)
+Profit bersih <= 0   -> bagi hasil Rp0, modal investor tidak dikurangi
+```
+
+Pembulatan ke rupiah terdekat (setengah ke atas), dihitung dengan bilangan bulat besar (BigInt) supaya tidak ada selisih desimal. Hasilnya **ditambahkan ke modal investor**, bukan uang baru, jadi ikut dihitung di bulan berikutnya. Contoh: modal investor Rp1.000.000, modal pengelola Rp7.600.000, profit bersih Rp1.500.000 menghasilkan Rp58.140. Lima contoh dari PRD ada di `src/lib/investor.test.ts`.
+
+Aturan waktu: dihitung tiap tanggal hitung (bawaan 30, di bulan pendek hari terakhir bulan). Periode sebuah bulan dimulai sehari setelah tanggal hitung bulan sebelumnya. Setoran dan penarikan baru ikut modal bulan berikutnya setelah tanggal hitung. Bulan harus dihitung berurutan: bulan sebelumnya harus sudah ditambahkan ke modal. Laporan baru bisa ditandai terkirim setelah tanggal hitung, dan setelah itu setoran dan penarikan yang masuk ke periode itu terkunci sampai dikembalikan ke draf. Pengaturan yang dipakai (persen, batas) disimpan di hitungan, jadi mengubah Pengaturan investor tidak mengubah hitungan yang sudah terkirim. Biaya operasional memakai bulan kalender penuh, sedangkan profit harian memakai periode tanggal hitung, jadi tanggal 31 masuk periode bulan berikutnya.
+
+Data investor hanya ada di komputer ini, cadangan, dan Supabase milikmu. Pengaturan investor ikut sinkron seperti data lain.
 
 ## Cara paling gampang: rilis lewat GitHub (tanpa install apa-apa)
 
@@ -111,7 +129,7 @@ Identitas invoice (termasuk logo) disimpan di komputer ini dan ikut berkas cadan
 ## Perintah lain
 
 ```
-npm test       # 303 tes (parser nominal, profit, utang, premium, kalender dan pengingat, template dan langkah, nomor WhatsApp, backup, sinkron, top spender, voucher, sensor, biaya operasional dan tagihan rutin, Momentum: project, pembayaran, invoice, pengingat, PDF, CSV, worker, honor, slip, tagihan rutin Momentum, Mahesa: konten, pilar, insight, inquiry, pengingat)
+npm test       # 376 tes (parser nominal, profit, utang, premium, kalender dan pengingat, template dan langkah, nomor WhatsApp, backup, sinkron, top spender, voucher, sensor, biaya operasional dan tagihan rutin, Momentum: project, pembayaran, invoice, pengingat, PDF, CSV, worker, honor, slip, tagihan rutin Momentum, Mahesa: konten, pilar, insight, inquiry, pengingat, Investor: rumus bagi hasil dengan 5 contoh PRD, periode dan modal, status, sinkron, PDF, CSV, pengingat)
 npm run build  # cek tipe + build web
 ```
 
@@ -121,6 +139,16 @@ npm run build  # cek tipe + build web
 - PIN tidak mengenkripsi file database. Kalau laptop dipakai bareng orang lain, aktifkan BitLocker.
 - Pengingat dan notifikasi hanya jalan selama aplikasi hidup. Tombol tutup (X) menyembunyikan aplikasi ke tray supaya tetap jalan. Keluar penuh lewat klik kanan ikon tray, pilih **Keluar**.
 - Aplikasi tidak ditandatangani, jadi SmartScreen akan muncul saat pertama install.
+
+## Memasang fitur Investor ke Supabase (belum dijalankan)
+
+Fitur Investor memakai enam tabel baru, jadi server perlu diperbarui **sebelum** aplikasi barunya dirilis. Urutannya:
+
+1. Jalankan `supabase/migrations/0010_v0_10_investor.sql` di Supabase (SQL Editor). Isinya membuat enam tabel (RLS aktif, tanpa kebijakan) dan memperbarui fungsi `sync_push` supaya mengenal tabel itu. Tidak mengubah atau menghapus data yang ada.
+2. Deploy ulang Edge Function `sync` dari `supabase/functions/sync`.
+3. Baru rilis aplikasinya (naikkan versi dan jalankan workflow rilis Windows).
+
+Kalau aplikasi baru terlanjur sinkron sebelum langkah 1 dan 2, data investor tetap aman di komputer dan menunggu di antrean sampai server siap. Klien lama tidak terpengaruh.
 
 ## Lokasi data (Windows)
 
@@ -141,7 +169,7 @@ Setelah secret terisi, buka sekali `https://<project>.supabase.co/functions/v1/t
 
 Perintah bot: `/piutang Budi 200rb`, `/utang Budi 200rb`, `/terima Budi 50rb`, `/bayar Budi 50rb`, `/saldo [nama]`, `/daftar`, `/bantuan`. Catatan lewat bot ikut menghitung profit hari itu setelah aplikasi sinkron.
 
-Klien lama (0.2.0) tetap bisa sinkron: fungsi `sync` mengenali versi klien lewat field `v`, tidak mengirim tabel `events` dan kolom `email` ke klien lama, dan tidak membiarkannya menimpa email yang sudah terisi. Versi klien dikirim lewat field `v` (0.2.0 tanpa `v`, 0.3.0 = 2, 0.4.0 = 3, 0.5.0 = 4, 0.6.0 = 5, 0.7.0 = 6, 0.8.0 = 7, 0.9.0 = 8). Tabel `top_spenders` dan `monthly_vouchers` hanya dikirim ke klien v3 ke atas, tabel `team_links` dan kolom `products.wa_steps` hanya ke klien v4, tabel `expenses` dan `recurring_expenses` hanya ke klien v5, lima tabel Momentum (`mom_projects`, `mom_items`, `mom_payments`, `mom_invoices`, `mom_expenses`) hanya ke klien v6, tiga tabel Momentum berikutnya (`mom_workers`, `mom_assignments`, `mom_recurring`) hanya ke klien v7, lima tabel Mahesa (`mah_pillars`, `mah_posts`, `mah_snippets`, `mah_weekly`, `mah_inquiries`) hanya ke klien v8. Kolom baru yang tidak dikenal klien lama tidak ikut dikirim dan tidak ditimpa (parameter `keep` pada `sync_push`). Migrasi ada di `supabase/migrations`.
+Klien lama (0.2.0) tetap bisa sinkron: fungsi `sync` mengenali versi klien lewat field `v`, tidak mengirim tabel `events` dan kolom `email` ke klien lama, dan tidak membiarkannya menimpa email yang sudah terisi. Versi klien dikirim lewat field `v` (0.2.0 tanpa `v`, 0.3.0 = 2, 0.4.0 = 3, 0.5.0 = 4, 0.6.0 = 5, 0.7.0 = 6, 0.8.0 = 7, 0.9.0 = 8, Investor = 9, versi aplikasi untuk fitur ini belum ditentukan). Tabel `top_spenders` dan `monthly_vouchers` hanya dikirim ke klien v3 ke atas, tabel `team_links` dan kolom `products.wa_steps` hanya ke klien v4, tabel `expenses` dan `recurring_expenses` hanya ke klien v5, lima tabel Momentum (`mom_projects`, `mom_items`, `mom_payments`, `mom_invoices`, `mom_expenses`) hanya ke klien v6, tiga tabel Momentum berikutnya (`mom_workers`, `mom_assignments`, `mom_recurring`) hanya ke klien v7, lima tabel Mahesa (`mah_pillars`, `mah_posts`, `mah_snippets`, `mah_weekly`, `mah_inquiries`) hanya ke klien v8, enam tabel Investor (`investors`, `investor_deposits`, `investor_withdrawals`, `investor_payouts`, `investor_reports`, `investor_settings`) hanya ke klien v9. Kolom baru yang tidak dikenal klien lama tidak ikut dikirim dan tidak ditimpa (parameter `keep` pada `sync_push`). Migrasi ada di `supabase/migrations`.
 
 Aturan konflik sinkron: catatan dengan waktu ubah terbaru menang. Salah catat di bot dikoreksi lewat aplikasi desktop.
 
@@ -150,5 +178,6 @@ Aturan konflik sinkron: catatan dengan waktu ubah terbaru menang. Salah catat di
 - Logo dan nama final untuk aplikasi ini sendiri (logo invoice Momentum bisa diunggah di Identitas invoice).
 - Momentum: slip honor dibuat saat dibutuhkan dan tidak menyimpan nomor slip. Bot Telegram belum menyentuh Momentum.
 - Mahesa: insight diisi manual karena tidak ada koneksi ke akun TikTok atau Instagram, dan konten tidak diposting dari aplikasi. Pengingat jalan selama aplikasi menyala.
+- Investor: laporan bulanan tidak memuat omzet karena aplikasi hanya mencatat saldo dan profit. Belum ada bot Telegram untuk investor, dan tidak ada pengiriman otomatis ke WhatsApp.
 - Bot belum bisa mengisi saldo channel atau menampilkan profit, hanya utang-piutang.
 - Aplikasi ini belum pernah dijalankan di Windows asli. Seluruh logika dan tampilan sudah dites di browser, tapi bagian cangkang desktop (tray, buka otomatis, notifikasi, jendela kustom) baru bisa dibuktikan setelah build pertama di Windows. Kalau ada yang error di sana, kirim pesan errornya.

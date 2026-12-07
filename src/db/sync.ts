@@ -9,7 +9,11 @@ export const SYNC_TABLES = [
   'mom_projects', 'mom_items', 'mom_payments', 'mom_invoices', 'mom_expenses',
   'mom_workers', 'mom_assignments', 'mom_recurring',
   'mah_pillars', 'mah_posts', 'mah_snippets', 'mah_weekly', 'mah_inquiries',
+  'investors', 'investor_deposits', 'investor_withdrawals', 'investor_payouts', 'investor_reports', 'investor_settings',
 ] as const
+
+/** Versi protokol sinkron yang dikirim klien ini (field `v`). 9 = aplikasi dengan fitur Investor. */
+export const SYNC_VERSION = 9
 
 export const DEFAULT_SYNC_URL = 'https://qsekvshirabzgsrgyxzk.supabase.co'
 const PUSH_BATCH = 500
@@ -131,7 +135,7 @@ export async function syncNow(db: Db, cfg: SyncConfig, doFetch: Fetch = fetch): 
       res = await doFetch(`${cfg.url}/functions/v1/sync`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-sync-key': cfg.key },
-        body: JSON.stringify({ v: 8, push, since }),
+        body: JSON.stringify({ v: SYNC_VERSION, push, since }),
       })
     } catch {
       throw new Error('Tidak bisa terhubung ke cloud. Cek koneksi internet.')
@@ -143,6 +147,9 @@ export async function syncNow(db: Db, cfg: SyncConfig, doFetch: Fetch = fetch): 
     if (!res.ok || !body || body.error || !body.pull) throw new Error(body?.error ?? `Cloud menjawab error ${res.status}.`)
 
     for (const t of Object.keys(pushLast)) {
+      // Server yang belum mengenal tabel ini (belum diperbarui) tidak mengirim balik bagiannya. Kursor kirim
+      // jangan maju, supaya baris ini terkirim nanti setelah server diperbarui dan tidak hilang diam-diam.
+      if (!(t in body.pull)) continue
       await setCursor(db, 'push', t, pushLast[t][0], pushLast[t][1])
       pushed += push[t].length
     }
@@ -157,7 +164,7 @@ export async function syncNow(db: Db, cfg: SyncConfig, doFetch: Fetch = fetch): 
       pulled += p.rows.length
     }
 
-    const morePush = Object.values(push).some((r) => r.length === PUSH_BATCH)
+    const morePush = Object.entries(push).some(([t, r]) => r.length === PUSH_BATCH && t in body.pull!)
     if (!body.more && !morePush) break
   }
 

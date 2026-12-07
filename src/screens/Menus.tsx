@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AppWindow, BellRing, CalendarDays, ChevronRight, Clapperboard, HandCoins, Landmark, Ticket, TrendingUp, Trophy, UserRound, Wallet } from 'lucide-react'
+import { AppWindow, BellRing, CalendarDays, ChevronRight, Clapperboard, HandCoins, Landmark, PiggyBank, Ticket, TrendingUp, Trophy, UserRound, Wallet } from 'lucide-react'
 import { useApp, useAsync } from '@/app/context'
 import { Badge, Button, Money, Stagger, StaggerItem } from '@/components/ui'
 import { daySummary } from '@/db/finance'
@@ -101,6 +101,7 @@ export function Lunatopup() {
       <MenuList
         items={[
           { title: 'Data Keuangan', desc: 'Saldo channel, profit harian, utang piutang, biaya operasional, laporan.', icon: <TrendingUp className="size-5" />, onClick: () => go({ name: 'keuangan', tab: 'dashboard' }) },
+          { title: 'Data Investor', desc: 'Setoran dan penarikan investor, bagi hasil bulanan, dan laporan untuk investor.', icon: <PiggyBank className="size-5" />, onClick: () => go({ name: 'investor', tab: 'ringkasan' }) },
           { title: 'Data Top Spender', desc: 'Top spender bulanan dan kode voucher hadiahnya.', icon: <Trophy className="size-5" />, onClick: () => go({ name: 'topspender' }) },
           { title: 'Data Voucher', desc: 'Voucher bulanan dan berapa kali terpakai.', icon: <Ticket className="size-5" />, onClick: () => go({ name: 'voucher' }) },
         ]}

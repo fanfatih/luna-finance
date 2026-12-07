@@ -5,9 +5,13 @@ import { SYNC_TABLES, syncNow } from './sync'
 import { addChannel, daySummary, saveDailyRecord } from './finance'
 import { addDebt, addPayment, listDebts } from './debts'
 import { listBills, listExpenses, monthBurden, payBill, saveBill, saveExpense } from './expenses'
+import {
+  addDeposit, computePayout, getPayout, listDeposits, listInvestors, loadInvestorSettings, saveInvestor, saveInvestorSettings,
+} from './investor'
+import { DEFAULT_INVESTOR_SETTINGS } from '@/lib/investor'
 
 /** Server palsu yang meniru fungsi sync di Supabase: LWW per id, kursor (synced_at, id). */
-function fakeServer(key = 'rahasia') {
+function fakeServer(key = 'rahasia', known: readonly string[] = SYNC_TABLES) {
   const tables: Record<string, Map<string, Record<string, unknown>>> = {}
   for (const t of SYNC_TABLES) tables[t] = new Map()
   let clock = 1000
@@ -16,7 +20,9 @@ function fakeServer(key = 'rahasia') {
     if (headers['x-sync-key'] !== key) return new Response(JSON.stringify({ error: 'salah' }), { status: 401 })
     const body = JSON.parse(String(init.body))
     clock += 1
-    for (const t of SYNC_TABLES) {
+    // Server yang belum diperbarui hanya mengenal sebagian tabel: tabel lain diabaikan dan tidak ada di jawabannya.
+    const mine = SYNC_TABLES.filter((t) => known.includes(t))
+    for (const t of mine) {
       for (const r of (body.push?.[t] ?? []) as Record<string, unknown>[]) {
         const cur = tables[t].get(String(r.id))
         if (!cur || Number(cur.updated_at) < Number(r.updated_at)) tables[t].set(String(r.id), { ...r, synced_at: clock })
@@ -24,7 +30,7 @@ function fakeServer(key = 'rahasia') {
     }
     const pull: Record<string, unknown> = {}
     let more = false
-    for (const t of SYNC_TABLES) {
+    for (const t of mine) {
       const [tsRaw, id = '0'] = String(body.since?.[t] ?? '0|0').split('|')
       const ts = Number(tsRaw)
       const rows = [...tables[t].values()]
@@ -121,6 +127,44 @@ describe('sinkron', () => {
     expect((await listBills(b))[0].next_due).toBe('2027-01-05')
     expect((await monthBurden(b, '2027-03')).total).toBe(15_000)
     expect(await daySummary(b, '2026-12-02')).toEqual(await daySummary(a, '2026-12-02'))
+  })
+
+  it('data Investor (setoran, hitungan, pengaturan) tersinkron dan sama di perangkat kedua', async () => {
+    const srv = fakeServer()
+    const a = await fresh()
+    const sb = await addChannel(a, 'Seabank', 8_000_000, '2026-12-01')
+    const inv = await saveInvestor(a, { name: 'Temanku', phone: '0812' })
+    await addDeposit(a, { investorId: inv, date: '2026-12-15', amount: 1_000_000, channelId: sb })
+    await saveDailyRecord(a, '2026-12-15', { [sb]: 9_000_000 }, null)
+    await saveDailyRecord(a, '2027-01-15', { [sb]: 10_500_000 }, null)
+    await saveInvestorSettings(a, { ...DEFAULT_INVESTOR_SETTINGS, rateLowBp: 3200 })
+    const pid = await computePayout(a, inv, '2027-01')
+    await syncNow(a, cfg, srv.fetch)
+
+    const b = await fresh()
+    await syncNow(b, cfg, srv.fetch)
+    expect((await listInvestors(b))[0].name).toBe('Temanku')
+    expect(await listDeposits(b, inv)).toHaveLength(1)
+    expect((await loadInvestorSettings(b)).rateLowBp).toBe(3200)
+    expect(await getPayout(b, pid)).toEqual(await getPayout(a, pid))
+    expect((await daySummary(b, '2026-12-15')).profit).toBe(0)
+  })
+
+  it('server yang belum diperbarui (belum mengenal tabel Investor) tidak membuat data Investor hilang', async () => {
+    const old = SYNC_TABLES.filter((t) => !t.startsWith('investor'))
+    const srvOld = fakeServer('rahasia', old)
+    const a = await fresh()
+    const inv = await saveInvestor(a, { name: 'Temanku' })
+    await addDeposit(a, { investorId: inv, date: '2026-12-15', amount: 1_000_000 })
+    const first = await syncNow(a, cfg, srvOld.fetch)
+    expect(first.pushed).toBe(1) // hanya catatan modal masuk (tabel lama) yang diterima server; baris Investor tidak dihitung terkirim
+    expect(srvOld.tables.investors.size).toBe(0)
+
+    // server diperbarui: data yang menunggu terkirim sekarang
+    const srvNew = fakeServer()
+    await syncNow(a, cfg, srvNew.fetch)
+    expect(srvNew.tables.investors.size).toBe(1)
+    expect(srvNew.tables.investor_deposits.size).toBe(1)
   })
 
   it('kunci salah memberi pesan yang jelas', async () => {
