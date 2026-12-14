@@ -228,6 +228,12 @@ const MIGRATIONS: string[][] = [
       rate_low_bp INTEGER NOT NULL, rate_high_bp INTEGER NOT NULL, calc_day INTEGER NOT NULL,
       notice_days INTEGER NOT NULL, default_deposit INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
   ],
+  [
+    `CREATE TABLE IF NOT EXISTS mah_documentation (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, location TEXT NOT NULL,
+      source TEXT NOT NULL CHECK (source IN ('local','drive-desktop','drive-link')),
+      updated_at INTEGER NOT NULL)`,
+  ],
 ]
 
 export async function migrate(db: Db): Promise<void> {

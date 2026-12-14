@@ -9,7 +9,7 @@ import type { PinRecord } from '@/lib/crypto'
 
 export type KeuanganTab = 'dashboard' | 'catat' | 'utang' | 'operasional' | 'laporan'
 export type PremiumTab = 'pricelist' | 'customer' | 'rekap' | 'template'
-export type MahesaTab = 'ringkasan' | 'konten' | 'caption' | 'insight' | 'inquiry'
+export type MahesaTab = 'ringkasan' | 'konten' | 'dokumentasi' | 'caption' | 'insight' | 'inquiry'
 export type InvestorTab = 'ringkasan' | 'dana' | 'bagihasil' | 'laporan' | 'pengaturan'
 export type MomentumTab = 'dashboard' | 'project' | 'worker' | 'keuangan' | 'invoice' | 'laporan'
 

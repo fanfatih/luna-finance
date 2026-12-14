@@ -87,7 +87,7 @@ export function Bisnis() {
           { title: 'Lunatopup', desc: 'Keuangan harian, utang piutang, biaya operasional, dan laporan.', icon: <Wallet className="size-5" />, onClick: () => go({ name: 'lunatopup' }) },
           { title: 'Lunapremium App', desc: 'Pricelist, customer, dan rekap langganan aplikasi premium.', icon: <AppWindow className="size-5" />, onClick: () => go({ name: 'premium', tab: 'rekap' }) },
           { title: 'Momentum', desc: 'Project klien, tim, keuangan, invoice, dan laporan.', icon: <Clapperboard className="size-5" />, onClick: () => go({ name: 'momentum', tab: 'dashboard' }) },
-          { title: 'Mahesa', desc: 'Kalender konten TikTok dan Instagram, caption, insight, dan inquiry.', icon: <Landmark className="size-5" />, onClick: () => go({ name: 'mahesa', tab: 'ringkasan' }) },
+          { title: 'Mahesa', desc: 'Kalender konten, dokumentasi wedding, caption, insight, dan inquiry.', icon: <Landmark className="size-5" />, onClick: () => go({ name: 'mahesa', tab: 'ringkasan' }) },
         ]}
       />
     </Narrow>

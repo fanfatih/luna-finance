@@ -6,6 +6,7 @@ use tauri::{
 };
 use tauri_plugin_notification::NotificationExt;
 
+mod documentation;
 mod winsys;
 
 fn show_main(app: &AppHandle) {
@@ -57,7 +58,14 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![autostart_enabled, autostart_set, show_notification, open_whatsapp])
+        .invoke_handler(tauri::generate_handler![
+            autostart_enabled, autostart_set, show_notification, open_whatsapp,
+            documentation::pick_documentation_folder,
+            documentation::read_documentation_folder,
+            documentation::read_documentation_photo,
+            documentation::open_documentation_folder,
+            documentation::open_documentation_drive,
+        ])
         .setup(|app| {
             winsys::register_notification_identity(&app.config().identifier);
 

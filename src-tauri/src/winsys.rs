@@ -74,7 +74,7 @@ mod imp {
             .arg(url)
             .spawn()
             .map(|_| ())
-            .map_err(|e| err("Gagal membuka WhatsApp", e))
+            .map_err(|e| err("Gagal membuka tautan", e))
     }
 }
 
@@ -96,5 +96,5 @@ pub fn register_notification_identity(_app_id: &str) {}
 
 #[cfg(not(windows))]
 pub fn open_url(_url: &str) -> Result<(), String> {
-    Err("Buka WhatsApp hanya tersedia di aplikasi Windows.".into())
+    Err("Buka tautan hanya tersedia di aplikasi Windows.".into())
 }
