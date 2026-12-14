@@ -1,6 +1,7 @@
 import { isTauri } from '@/db'
 
 export const DRIVE_HOME = 'https://drive.google.com/drive/my-drive'
+export const PHOTOS_HOME = 'https://photos.google.com/albums'
 
 export function driveFolderUrl(value: string): string {
   let url: URL
@@ -19,9 +20,36 @@ export function driveFolderUrl(value: string): string {
 
 export async function openDocumentationDrive(location: string): Promise<void> {
   const url = location === DRIVE_HOME ? location : driveFolderUrl(location)
+  await openDocumentationLink('open_documentation_drive', url)
+}
+
+export function googlePhotosUrl(value: string): string {
+  const error = 'Masukkan tautan album atau foto dari Google Photos.'
+  let url: URL
+  try {
+    url = new URL(value.trim())
+  } catch {
+    throw new Error(error)
+  }
+  const shortLink = url.origin === 'https://photos.app.goo.gl' && /^\/[\w-]+\/?$/.test(url.pathname)
+  const photoLink = url.origin === 'https://photos.google.com' &&
+    /^\/(?:u\/\d+\/)?(?:photo\/[\w-]+|(?:album|share)\/[\w-]+(?:\/photo\/[\w-]+)?)\/?$/.test(url.pathname)
+  if (url.protocol !== 'https:' || url.username || url.password || !(shortLink || photoLink)) {
+    throw new Error(error)
+  }
+  url.hash = ''
+  return url.href
+}
+
+export async function openDocumentationPhotos(location: string): Promise<void> {
+  const url = location === PHOTOS_HOME ? location : googlePhotosUrl(location)
+  await openDocumentationLink('open_documentation_photos', url)
+}
+
+async function openDocumentationLink(command: 'open_documentation_drive' | 'open_documentation_photos', url: string): Promise<void> {
   if (isTauri()) {
     const { invoke } = await import('@tauri-apps/api/core')
-    await invoke('open_documentation_drive', { url })
+    await invoke(command, { url })
   } else {
     window.open(url, '_blank', 'noopener,noreferrer')
   }

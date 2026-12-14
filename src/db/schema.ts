@@ -1,5 +1,10 @@
 import type { Db } from './adapter'
 
+const CREATE_DOCUMENTATION = `CREATE TABLE IF NOT EXISTS mah_documentation (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, location TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('local','drive-desktop','drive-link')),
+  updated_at INTEGER NOT NULL)`
+
 /**
  * Semua tabel punya updated_at (ms) dan deleted_at (hapus lunak) agar siap disinkronkan.
  * Uang disimpan sebagai bilangan bulat Rupiah. Tanggal berbentuk YYYY-MM-DD.
@@ -229,10 +234,18 @@ const MIGRATIONS: string[][] = [
       notice_days INTEGER NOT NULL, default_deposit INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER)`,
   ],
   [
-    `CREATE TABLE IF NOT EXISTS mah_documentation (
+    CREATE_DOCUMENTATION,
+  ],
+  [
+    CREATE_DOCUMENTATION,
+    `CREATE TABLE IF NOT EXISTS mah_documentation_next (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, location TEXT NOT NULL,
-      source TEXT NOT NULL CHECK (source IN ('local','drive-desktop','drive-link')),
+      source TEXT NOT NULL CHECK (source IN ('local','drive-desktop','drive-link','photos-link')),
       updated_at INTEGER NOT NULL)`,
+    `INSERT OR REPLACE INTO mah_documentation_next (id, title, location, source, updated_at)
+     SELECT id, title, location, source, updated_at FROM mah_documentation`,
+    `DROP TABLE mah_documentation`,
+    `ALTER TABLE mah_documentation_next RENAME TO mah_documentation`,
   ],
 ]
 

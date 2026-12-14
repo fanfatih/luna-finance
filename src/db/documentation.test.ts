@@ -10,7 +10,7 @@ describe('dokumentasi Mahesa', () => {
     const db = await createSqlJsDb({ persistKey: null })
     await migrate(db)
     await db.run('DROP TABLE mah_documentation')
-    await db.run("UPDATE meta SET value = CAST(value AS INTEGER) - 1 WHERE key = 'schema_version'")
+    await db.run("UPDATE meta SET value = CAST(value AS INTEGER) - 2 WHERE key = 'schema_version'")
     await migrate(db)
     expect(await listDocumentation(db)).toEqual([])
 
@@ -45,5 +45,68 @@ describe('dokumentasi Mahesa', () => {
       await expect(saveDocumentation(db, { ...folder, location })).rejects.toThrow('folder Google Drive')
     }
     expect(await listDocumentation(db)).toEqual([{ ...folder, location: url }])
+  })
+
+  it('meneruskan migrasi yang terhenti sesudah data Dokumentasi disalin', async () => {
+    const db = await createSqlJsDb({ persistKey: null })
+    const interrupted = { ...db, run: async (sql: string, params?: unknown[]) => {
+      if (stopAt && sql.startsWith(stopAt)) throw new Error('Aplikasi ditutup')
+      await db.run(sql, params)
+    } }
+    let stopAt = 'CREATE TABLE IF NOT EXISTS mah_documentation_next'
+    await expect(migrate(interrupted)).rejects.toThrow('Aplikasi ditutup')
+    const folder = {
+      id: 'existing-drive', title: 'Resepsi', source: 'drive-link' as const,
+      location: 'https://drive.google.com/drive/folders/old-folder?resourcekey=example',
+    }
+    await saveDocumentation(db, folder)
+
+    stopAt = 'ALTER TABLE mah_documentation_next RENAME'
+    await expect(migrate(interrupted)).rejects.toThrow('Aplikasi ditutup')
+    await migrate(db)
+    await migrate(db)
+
+    expect(await listDocumentation(db)).toEqual([folder])
+  })
+
+  it('menyimpan tautan Google Photos dan memulihkannya dari cadangan', async () => {
+    const db = await createSqlJsDb({ persistKey: null })
+    await migrate(db)
+    const photo = { id: 'photos', title: 'Foto wedding', source: 'photos-link' as const }
+    const urls = [
+      'https://photos.app.goo.gl/album-test',
+      'https://photos.google.com/u/2/album/private_album?authuser=2',
+      'https://photos.google.com/share/wedding_album/photo/portrait?key=sharing-test',
+      'https://photos.google.com/photo/portrait',
+    ]
+    for (const location of urls) {
+      await saveDocumentation(db, { ...photo, location: ` ${location}#fragment ` })
+      expect(await listDocumentation(db)).toEqual([{ ...photo, location }])
+    }
+    const backup = await dumpAll(db)
+    await removeDocumentation(db, photo.id)
+    await restoreAll(db, backup)
+    expect(await listDocumentation(db)).toEqual([{ ...photo, location: urls[urls.length - 1] }])
+  })
+
+  it('menolak alamat Google Photos yang bukan tautan album atau foto', async () => {
+    const db = await createSqlJsDb({ persistKey: null })
+    await migrate(db)
+    for (const location of [
+      'http://photos.google.com/share/album',
+      'https://photos.google.com/albums',
+      'https://photos.google.com/share/',
+      'https://photos.google.com/u/abc/album/album-id',
+      'https://photos.google.com.example.com/share/album',
+      'https://someone@photos.google.com/share/album',
+      'https://photos.google.com:444/share/album',
+      'https://photos.app.goo.gl/test/extra',
+      'https://photos.app.goo.gl/',
+    ]) {
+      await expect(saveDocumentation(db, {
+        id: 'invalid', title: 'Contoh', source: 'photos-link', location,
+      })).rejects.toThrow('tautan album atau foto dari Google Photos')
+    }
+    expect(await listDocumentation(db)).toEqual([])
   })
 })

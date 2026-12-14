@@ -10,7 +10,9 @@ import {
   listDocumentation, removeDocumentation, saveDocumentation,
   type DocumentationFolder, type DocumentationSource,
 } from '@/db/documentation'
-import { DRIVE_HOME, openDocumentationDrive, pickDocumentationFolder } from '@/lib/documentation'
+import {
+  DRIVE_HOME, PHOTOS_HOME, openDocumentationDrive, openDocumentationPhotos, pickDocumentationFolder,
+} from '@/lib/documentation'
 import { errText } from '@/lib/reminders'
 import { DocumentationBrowser } from './DocumentationBrowser'
 
@@ -18,6 +20,32 @@ const SOURCES: Record<DocumentationSource, string> = {
   local: 'Lokal',
   'drive-desktop': 'Google Drive for desktop',
   'drive-link': 'Tautan Google Drive',
+  'photos-link': 'Google Photos',
+}
+
+const WEB_LINKS = {
+  'drive-link': {
+    label: 'Tautan folder',
+    hint: 'Salin tautan folder dari Google Drive lalu tempel di sini.',
+    placeholder: 'https://drive.google.com/drive/folders/…',
+    home: DRIVE_HOME,
+    homeLabel: 'Buka Drive untuk buat folder',
+    openLabel: 'Buka Drive',
+    open: openDocumentationDrive,
+  },
+  'photos-link': {
+    label: 'Tautan album atau foto',
+    hint: 'Salin alamat album dari browser atau gunakan tautan berbagi Google Photos.',
+    placeholder: 'https://photos.app.goo.gl/…',
+    home: PHOTOS_HOME,
+    homeLabel: 'Buka Google Photos untuk buat album',
+    openLabel: 'Buka Google Photos',
+    open: openDocumentationPhotos,
+  },
+}
+
+function webLinkFor(source: DocumentationSource) {
+  return source === 'drive-link' || source === 'photos-link' ? WEB_LINKS[source] : null
 }
 
 function FolderEditor({ folder, onClose }: { folder: DocumentationFolder | null; onClose: () => void }) {
@@ -32,8 +60,8 @@ function FolderEditor({ folder, onClose }: { folder: DocumentationFolder | null;
   const [folderName, setFolderName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const webDrive = source === 'drive-link'
-  const creating = mode === 'create' && !webDrive
+  const webLink = webLinkFor(source)
+  const creating = mode === 'create' && !webLink
 
   async function chooseLocation() {
     setError('')
@@ -68,7 +96,7 @@ function FolderEditor({ folder, onClose }: { folder: DocumentationFolder | null;
       }
       await saveDocumentation(db, { id: folder?.id ?? crypto.randomUUID(), title, source, location: target })
       bump()
-      toast(folder ? 'Lokasi dokumentasi diperbarui.' : 'Folder dokumentasi disimpan.')
+      toast(folder ? 'Lokasi dokumentasi diperbarui.' : 'Dokumentasi disimpan.')
       onClose()
     } catch (e) {
       setError(errText(e))
@@ -102,16 +130,17 @@ function FolderEditor({ folder, onClose }: { folder: DocumentationFolder | null;
             <option value="local" disabled={!desktop}>{SOURCES.local}</option>
             <option value="drive-desktop" disabled={!desktop}>{SOURCES['drive-desktop']}</option>
             <option value="drive-link">{SOURCES['drive-link']}</option>
+            <option value="photos-link">{SOURCES['photos-link']}</option>
           </Select>
         </Field>
-        {webDrive ? (
+        {webLink ? (
           <>
-            <Field label="Tautan folder" htmlFor={formId + '-location'} hint="Salin tautan folder dari Google Drive lalu tempel di sini.">
+            <Field label={webLink.label} htmlFor={formId + '-location'} hint={webLink.hint}>
               <Input id={formId + '-location'} type="url" value={location} onChange={(e) => setLocation(e.target.value)}
-                placeholder="https://drive.google.com/drive/folders/…" required disabled={busy} />
+                placeholder={webLink.placeholder} required disabled={busy} />
             </Field>
-            <Button size="sm" onClick={() => openDocumentationDrive(DRIVE_HOME).catch((e) => setError(errText(e)))} disabled={busy}>
-              <ExternalLink className="size-4" aria-hidden="true" /> Buka Drive untuk buat folder
+            <Button size="sm" onClick={() => webLink.open(webLink.home).catch((e) => setError(errText(e)))} disabled={busy}>
+              <ExternalLink className="size-4" aria-hidden="true" /> {webLink.homeLabel}
             </Button>
           </>
         ) : (
@@ -164,8 +193,9 @@ export function Documentation() {
   )
 
   function openFolder(folder: DocumentationFolder) {
-    if (folder.source === 'drive-link') {
-      void openDocumentationDrive(folder.location).catch((e) => toast(errText(e), 'error'))
+    const webLink = webLinkFor(folder.source)
+    if (webLink) {
+      void webLink.open(folder.location).catch((e) => toast(errText(e), 'error'))
     } else {
       setView(folder)
     }
@@ -173,25 +203,26 @@ export function Documentation() {
 
   return (
     <div>
-      <PageHeader title="Dokumentasi" subtitle="Temukan folder foto dan video wedding."
+      <PageHeader title="Dokumentasi" subtitle="Temukan folder dan album foto atau video wedding."
         actions={<Button variant="primary" onClick={() => setEditor('new')}><Plus className="size-4" aria-hidden="true" /> Tambah dokumentasi</Button>} />
       {!!data.data?.length && (
         <div className="mb-4 max-w-md">
           <Field label="Cari dokumentasi" htmlFor="documentation-search">
             <Input id="documentation-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)}
-              placeholder="Nama wedding atau lokasi folder" />
+              placeholder="Nama wedding atau lokasi" />
           </Field>
         </div>
       )}
       {data.error ? <ErrorState message={data.error} onRetry={data.reload} /> :
         !data.data ? <Loading /> :
         results.length === 0 ? (
-          <EmptyState title={query ? 'Dokumentasi tidak ditemukan' : 'Belum ada folder dokumentasi'}
-            body={query ? 'Cari dengan nama wedding atau lokasi lainnya.' : 'Pilih folder yang sudah ada, buat folder baru, atau simpan tautan dari Google Drive.'} />
+          <EmptyState title={query ? 'Dokumentasi tidak ditemukan' : 'Belum ada dokumentasi'}
+            body={query ? 'Cari dengan nama wedding atau lokasi lainnya.' : 'Tambahkan folder atau simpan tautan dari Google Drive atau Google Photos.'} />
         ) : (
           <ul className="space-y-2">
-            {results.map((folder) => (
-              <li key={folder.id}>
+            {results.map((folder) => {
+              const webLink = webLinkFor(folder.source)
+              return <li key={folder.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4">
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <Folder className="mt-0.5 size-5 shrink-0 text-accent-text" aria-hidden="true" />
@@ -205,8 +236,8 @@ export function Documentation() {
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <Button size="sm" onClick={() => openFolder(folder)}>
-                      {folder.source === 'drive-link' ? <ExternalLink className="size-4" aria-hidden="true" /> : <FolderOpen className="size-4" aria-hidden="true" />}
-                      {folder.source === 'drive-link' ? 'Buka Drive' : 'Lihat isi'}
+                      {webLink ? <ExternalLink className="size-4" aria-hidden="true" /> : <FolderOpen className="size-4" aria-hidden="true" />}
+                      {webLink?.openLabel ?? 'Lihat isi'}
                     </Button>
                     <IconButton label={`Ubah lokasi ${folder.title}`} onClick={() => setEditor(folder)}>
                       <Pencil className="size-4" aria-hidden="true" />
@@ -217,14 +248,14 @@ export function Documentation() {
                   </div>
                 </Card>
               </li>
-            ))}
+            })}
           </ul>
         )}
       {editor && <FolderEditor folder={editor === 'new' ? null : editor} onClose={() => setEditor(null)} />}
       {view && <DocumentationBrowser folder={view} onClose={() => setView(null)}
         onEdit={() => { setView(null); setEditor(view) }} />}
-      <ConfirmDialog open={!!remove} title={`Lepas ${remove?.title ?? 'folder'}?`}
-        body="Folder dan berkas aslinya tetap ada di lokasi penyimpanan."
+      <ConfirmDialog open={!!remove} title={`Lepas ${remove?.title ?? 'dokumentasi'}?`}
+        body="Folder, album, dan berkas aslinya tetap ada di lokasi penyimpanan."
         confirmLabel="Lepas dari daftar" danger onClose={() => setRemove(null)}
         onConfirm={async () => {
           if (!remove) return
@@ -232,7 +263,7 @@ export function Documentation() {
             await removeDocumentation(db, remove.id)
             setRemove(null)
             bump()
-            toast('Folder dilepas dari daftar.')
+            toast('Dokumentasi dilepas dari daftar.')
           } catch (e) {
             toast(errText(e), 'error')
           }

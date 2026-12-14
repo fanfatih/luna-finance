@@ -211,3 +211,38 @@ pub fn open_documentation_drive(url: String) -> Result<(), String> {
     }
     crate::winsys::open_url(url.as_str())
 }
+
+#[tauri::command]
+pub fn open_documentation_photos(url: String) -> Result<(), String> {
+    const INVALID: &str = "Masukkan tautan album atau foto dari Google Photos.";
+    let url = Url::parse(&url).map_err(|_| INVALID)?;
+    if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() || url.port().is_some() {
+        return Err(INVALID.into());
+    }
+
+    let path = url.path().strip_prefix('/').unwrap_or(url.path());
+    let parts: Vec<_> = path.strip_suffix('/').unwrap_or(path).split('/').collect();
+    let valid_id = |id: &str| {
+        !id.is_empty() && id.bytes().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_'))
+    };
+    let allowed = match url.host_str() {
+        Some("photos.app.goo.gl") => matches!(parts.as_slice(), [id] if valid_id(id)),
+        Some("photos.google.com") => {
+            let album_path = match parts.as_slice() {
+                ["u", account, rest @ ..] if !account.is_empty() && account.bytes().all(|ch| ch.is_ascii_digit()) => rest,
+                other => other,
+            };
+            match album_path {
+                ["albums"] => url.as_str() == "https://photos.google.com/albums",
+                ["album" | "share" | "photo", id] => valid_id(id),
+                ["album" | "share", album, "photo", photo] => valid_id(album) && valid_id(photo),
+                _ => false,
+            }
+        }
+        _ => false,
+    };
+    if !allowed {
+        return Err(INVALID.into());
+    }
+    crate::winsys::open_url(url.as_str())
+}

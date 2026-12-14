@@ -65,6 +65,7 @@ pub fn run() {
             documentation::read_documentation_photo,
             documentation::open_documentation_folder,
             documentation::open_documentation_drive,
+            documentation::open_documentation_photos,
         ])
         .setup(|app| {
             winsys::register_notification_identity(&app.config().identifier);
