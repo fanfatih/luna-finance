@@ -10,7 +10,7 @@ describe('dokumentasi Mahesa', () => {
     const db = await createSqlJsDb({ persistKey: null })
     await migrate(db)
     await db.run('DROP TABLE mah_documentation')
-    await db.run("UPDATE meta SET value = CAST(value AS INTEGER) - 2 WHERE key = 'schema_version'")
+    await db.run("UPDATE meta SET value = '9' WHERE key = 'schema_version'")
     await migrate(db)
     expect(await listDocumentation(db)).toEqual([])
 

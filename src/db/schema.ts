@@ -250,6 +250,7 @@ const MIGRATIONS: string[][] = [
   [
     `CREATE TABLE IF NOT EXISTS personal_tasks (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, due_date TEXT, note TEXT,
+      priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('normal','high')),
       created_at INTEGER NOT NULL, completed_at INTEGER)`,
   ],
 ]

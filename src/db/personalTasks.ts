@@ -9,17 +9,20 @@ export interface PersonalTaskInput {
   title: string
   due_date: string | null
   note: string | null
+  priority?: 'normal' | 'high'
 }
 
 export interface PersonalTask extends PersonalTaskInput {
   id: string
+  priority: NonNullable<PersonalTaskInput['priority']>
   completed_at: number | null
 }
 
 export function listPersonalTasks(db: Db): Promise<PersonalTask[]> {
   return db.all<PersonalTask>(
-    `SELECT id, title, due_date, note, completed_at FROM personal_tasks
-     ORDER BY completed_at IS NOT NULL, completed_at DESC, due_date IS NULL, due_date, created_at DESC, id`,
+    `SELECT id, title, due_date, note, priority, completed_at FROM personal_tasks
+     ORDER BY completed_at IS NOT NULL, completed_at DESC, due_date IS NULL, due_date,
+       priority = 'high' DESC, created_at DESC, id`,
   )
 }
 
@@ -27,6 +30,7 @@ export async function savePersonalTask(db: Db, task: PersonalTaskInput, id?: str
   const title = task.title.trim()
   const note = task.note?.trim() || null
   const due = task.due_date || null
+  const priority = task.priority ?? 'normal'
   if (!title || title.length > TASK_TITLE_MAX) {
     throw new Error(`Nama tugas harus berisi 1 sampai ${TASK_TITLE_MAX} karakter.`)
   }
@@ -36,11 +40,14 @@ export async function savePersonalTask(db: Db, task: PersonalTaskInput, id?: str
   }
 
   if (id) {
-    await db.run('UPDATE personal_tasks SET title = ?, due_date = ?, note = ? WHERE id = ?', [title, due, note, id])
+    await db.run(
+      'UPDATE personal_tasks SET title = ?, due_date = ?, note = ?, priority = ? WHERE id = ?',
+      [title, due, note, priority, id],
+    )
   } else {
     await db.run(
-      'INSERT INTO personal_tasks (id, title, due_date, note, created_at) VALUES (?, ?, ?, ?, ?)',
-      [uid(), title, due, note, Date.now()],
+      'INSERT INTO personal_tasks (id, title, due_date, note, priority, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [uid(), title, due, note, priority, Date.now()],
     )
   }
 }

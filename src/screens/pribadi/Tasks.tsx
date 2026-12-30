@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useApp } from '@/app/context'
-import { Button, Dialog, Field, IconButton, Input, Segmented, Textarea, useToast } from '@/components/ui'
+import { Badge, Button, Dialog, Field, IconButton, Input, Segmented, Textarea, useToast } from '@/components/ui'
 import {
   savePersonalTask, setPersonalTaskCompleted, TASK_NOTE_MAX, TASK_TITLE_MAX, type PersonalTask,
 } from '@/db/personalTasks'
@@ -149,6 +149,7 @@ function TaskRow({ task, actions, showDue }: { task: PersonalTask; actions: Task
         />
         <span className="min-w-0">
           <span className={cn('block font-medium wrap-anywhere', done && 'text-muted line-through')}>{task.title}</span>
+          {task.priority === 'high' && <span className="mt-1 block"><Badge tone="warn">Prioritas tinggi</Badge></span>}
           {showDue && task.due_date && <span className="mt-0.5 block text-[13px] text-muted">{formatDate(task.due_date)}</span>}
           {task.note && <span className="mt-0.5 block text-[13px] wrap-anywhere whitespace-pre-wrap text-muted">{task.note}</span>}
         </span>
@@ -173,6 +174,7 @@ export function TaskDialog({ task, date, onClose }: {
   const [title, setTitle] = useState(task?.title ?? '')
   const [due, setDue] = useState(task?.due_date ?? date ?? '')
   const [note, setNote] = useState(task?.note ?? '')
+  const [highPriority, setHighPriority] = useState(task?.priority === 'high')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const close = () => { if (!busy) onClose() }
@@ -183,7 +185,7 @@ export function TaskDialog({ task, date, onClose }: {
     setBusy(true)
     setError(null)
     try {
-      await savePersonalTask(db, { title, due_date: due || null, note }, task?.id)
+      await savePersonalTask(db, { title, due_date: due || null, note, priority: highPriority ? 'high' : 'normal' }, task?.id)
       bump()
       toast(task ? 'Perubahan tugas disimpan.' : 'Tugas ditambahkan.')
       onClose()
@@ -208,6 +210,11 @@ export function TaskDialog({ task, date, onClose }: {
         <Field label="Tenggat (opsional)" htmlFor="task-due" hint="Tugas aktif dengan tenggat tampil di kalender.">
           <Input id="task-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
         </Field>
+        <label className="flex items-center gap-2.5">
+          <input type="checkbox" checked={highPriority} onChange={(e) => setHighPriority(e.target.checked)}
+            className="size-4 accent-[var(--accent)]" />
+          <span>Prioritas tinggi</span>
+        </label>
         <Field label="Catatan (opsional)" htmlFor="task-note">
           <Textarea id="task-note" maxLength={TASK_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>

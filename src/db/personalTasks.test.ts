@@ -6,7 +6,7 @@ import { migrate } from './schema'
 import { createSqlJsDb } from './sqljs'
 import { SYNC_TABLES } from './sync'
 
-const task = { title: ' Review portofolio ', due_date: '2026-12-31', note: ' Pilih foto ' }
+const task = { title: ' Review portofolio ', due_date: '2026-12-31', note: ' Pilih foto ', priority: 'high' as const }
 
 async function fresh() {
   const db = await createSqlJsDb()
@@ -20,7 +20,7 @@ describe('tugas pribadi', () => {
     await savePersonalTask(db, { title: 'Susun ide', due_date: null, note: null })
     await savePersonalTask(db, task)
     const [first] = await listPersonalTasks(db)
-    expect(first).toMatchObject({ title: 'Review portofolio', note: 'Pilih foto', completed_at: null })
+    expect(first).toMatchObject({ title: 'Review portofolio', note: 'Pilih foto', priority: 'high', completed_at: null })
     await setPersonalTaskCompleted(db, first.id, true)
     await savePersonalTask(db, { ...task, due_date: null }, first.id)
     const [active, completed] = await listPersonalTasks(db)
@@ -30,6 +30,14 @@ describe('tugas pribadi', () => {
     expect(await listPersonalTasks(db)).toContainEqual({ ...completed, completed_at: null })
     await deletePersonalTask(db, first.id)
     expect(await listPersonalTasks(db)).toEqual([active])
+  })
+
+  it('menampilkan prioritas tinggi lebih dahulu pada tenggat yang sama', async () => {
+    const db = await fresh()
+    await savePersonalTask(db, task)
+    await savePersonalTask(db, { title: 'Susun ide', due_date: task.due_date, note: null })
+    const tasks = await listPersonalTasks(db)
+    expect(tasks.map((entry) => entry.priority)).toEqual(['high', 'normal'])
   })
 
   it('menolak judul kosong, tanggal yang tidak ada, dan catatan terlalu panjang', async () => {
