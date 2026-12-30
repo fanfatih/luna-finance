@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp, useAsync } from '@/app/context'
 import { ConfirmDialog, ErrorState, Loading, Segmented, useToast } from '@/components/ui'
 import { deletePersonalTask, listPersonalTasks, type PersonalTask } from '@/db/personalTasks'
+import { listTaskCategories } from '@/db/personalTaskCategories'
 import { Calendar } from './Calendar'
 import { TaskDialog, Tasks, type TaskActions } from './Tasks'
 
@@ -9,7 +10,10 @@ export function Pribadi() {
   const { db, bump, route, go } = useApp()
   const toast = useToast()
   const view = route.name === 'pribadi' ? route.view ?? 'tugas' : 'tugas'
-  const data = useAsync(() => listPersonalTasks(db), [db])
+  const data = useAsync(async () => {
+    const [tasks, categories] = await Promise.all([listPersonalTasks(db), listTaskCategories(db)])
+    return { tasks, categories }
+  }, [db])
   const [dialog, setDialog] = useState<{ task?: PersonalTask; date?: string } | null>(null)
   const [deleting, setDeleting] = useState<PersonalTask | null>(null)
   const actions: TaskActions = {
@@ -32,12 +36,14 @@ export function Pribadi() {
           <div className="mb-4"><ErrorState message={`Gagal memuat tugas. ${data.error}`} onRetry={data.reload} /></div>
         )}
         {view === 'tugas' && data.loading && !data.data && <Loading label="Memuat tugas" />}
-        {view === 'tugas' && data.data && <Tasks tasks={data.data} actions={actions} />}
+        {view === 'tugas' && data.data && <Tasks {...data.data} actions={actions} />}
         {view === 'kalender' && (
-          <Calendar tasks={data.data ?? []} taskActions={actions} onAddTask={(date) => setDialog({ date })} />
+          <Calendar tasks={data.data?.tasks ?? []} taskActions={actions} onAddTask={(date) => setDialog({ date })} />
         )}
       </div>
-      {dialog && <TaskDialog {...dialog} onClose={() => setDialog(null)} />}
+      {dialog && (
+        <TaskDialog {...dialog} categories={data.data?.categories ?? []} onClose={() => setDialog(null)} />
+      )}
       <ConfirmDialog
         open={!!deleting} onClose={() => setDeleting(null)} danger confirmLabel="Hapus tugas"
         title="Hapus tugas?"

@@ -1,6 +1,7 @@
 import type { Db } from './adapter'
 import { todayStr } from '@/lib/date'
 import { isTauri } from './index'
+import { DEFAULT_TASK_CATEGORIES } from './personalTaskCategories'
 
 /** Urutan tidak penting karena tidak ada kunci asing, tapi dijaga stabil untuk berkas cadangan. */
 export const TABLES = [
@@ -11,7 +12,7 @@ export const TABLES = [
   'mom_workers', 'mom_assignments', 'mom_recurring',
   'mah_pillars', 'mah_posts', 'mah_snippets', 'mah_weekly', 'mah_inquiries',
   'investors', 'investor_deposits', 'investor_withdrawals', 'investor_payouts', 'investor_reports', 'investor_settings',
-  'mah_documentation', 'personal_tasks',
+  'mah_documentation', 'personal_task_categories', 'personal_tasks',
 ] as const
 
 /** Tabel yang boleh tidak ada di berkas cadangan lama (dibuat setelah rilis pertama). */
@@ -21,7 +22,7 @@ const OPTIONAL: readonly string[] = [
   'mom_workers', 'mom_assignments', 'mom_recurring',
   'mah_pillars', 'mah_posts', 'mah_snippets', 'mah_weekly', 'mah_inquiries',
   'investors', 'investor_deposits', 'investor_withdrawals', 'investor_payouts', 'investor_reports', 'investor_settings',
-  'mah_documentation', 'personal_tasks',
+  'mah_documentation', 'personal_task_categories', 'personal_tasks',
 ]
 
 export interface BackupFile {
@@ -61,7 +62,8 @@ export async function restoreAll(db: Db, raw: unknown): Promise<void> {
   }
   for (const t of TABLES) await db.run(`DELETE FROM ${t}`)
   for (const t of TABLES) {
-    for (const row of b.tables[t] ?? []) {
+    const defaults: Record<string, unknown>[] = t === 'personal_task_categories' ? DEFAULT_TASK_CATEGORIES : []
+    for (const row of b.tables[t] ?? defaults) {
       const cols = Object.keys(row)
       if (!cols.length) continue
       await db.run(

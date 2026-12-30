@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useApp } from '@/app/context'
-import { Badge, Button, Dialog, Field, IconButton, Input, Segmented, Textarea, useToast } from '@/components/ui'
+import { Badge, Button, Dialog, Field, IconButton, Input, Segmented, Select, Textarea, useToast } from '@/components/ui'
 import {
   savePersonalTask, setPersonalTaskCompleted, TASK_NOTE_MAX, TASK_TITLE_MAX, type PersonalTask,
 } from '@/db/personalTasks'
+import type { TaskCategory } from '@/db/personalTaskCategories'
 import { cn } from '@/lib/cn'
 import { formatDate, todayStr } from '@/lib/date'
 
@@ -22,18 +23,29 @@ function groupFor(due: string | null, today: string): Group {
   return due === today ? 'Hari ini' : 'Mendatang'
 }
 
-export function Tasks({ tasks, actions }: { tasks: PersonalTask[]; actions: TaskActions }) {
+function CategoryOptions({ categories }: { categories: TaskCategory[] }) {
+  return categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)
+}
+
+export function Tasks({ tasks, categories, actions }: {
+  tasks: PersonalTask[]; categories: TaskCategory[]; actions: TaskActions
+}) {
   const { db, bump } = useApp()
   const toast = useToast()
   const [view, setView] = useState<'aktif' | 'selesai'>('aktif')
   const [title, setTitle] = useState('')
   const [due, setDue] = useState('')
+  const [category, setCategory] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const today = todayStr()
   const groups = new Map<Group, PersonalTask[]>()
   const completed: PersonalTask[] = []
-  for (const task of tasks) {
+  const filtered = categoryFilter
+    ? tasks.filter(({ category_id }) => (category_id ?? 'uncategorized') === categoryFilter)
+    : tasks
+  for (const task of filtered) {
     if (task.completed_at !== null) {
       completed.push(task)
     } else {
@@ -50,9 +62,11 @@ export function Tasks({ tasks, actions }: { tasks: PersonalTask[]; actions: Task
     setBusy(true)
     setError(null)
     try {
-      await savePersonalTask(db, { title, due_date: due || null, note: null })
+      await savePersonalTask(db, { title, due_date: due || null, note: null, category_id: category || null })
       setTitle('')
       setDue('')
+      setCategory('')
+      if (categoryFilter && categoryFilter !== (category || 'uncategorized')) setCategoryFilter('')
       setView('aktif')
       bump()
       toast('Tugas ditambahkan.')
@@ -67,7 +81,7 @@ export function Tasks({ tasks, actions }: { tasks: PersonalTask[]; actions: Task
     <section aria-labelledby="task-list-title" className="max-w-4xl overflow-hidden rounded-xl border border-line bg-bg">
       <div className="border-b border-line bg-surface p-4 sm:p-5">
         <h2 id="task-list-title" className="mb-3 text-lg font-semibold">Daftar tugas</h2>
-        <form onSubmit={add} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)_auto] sm:items-end">
+        <form onSubmit={add} className="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_9rem_10rem_auto]">
           <Field label="Tugas baru" htmlFor="quick-task-title">
             <Input id="quick-task-title" maxLength={TASK_TITLE_MAX} value={title}
               onChange={(e) => setTitle(e.target.value)} disabled={busy} required />
@@ -76,20 +90,37 @@ export function Tasks({ tasks, actions }: { tasks: PersonalTask[]; actions: Task
             <Input id="quick-task-due" type="date" value={due}
               onChange={(e) => setDue(e.target.value)} disabled={busy} />
           </Field>
+          <Field label="Kategori" htmlFor="quick-task-category">
+            <Select id="quick-task-category" value={category} onChange={(e) => setCategory(e.target.value)} disabled={busy}>
+              <option value="">Tanpa kategori</option>
+              <CategoryOptions categories={categories} />
+            </Select>
+          </Field>
           <Button type="submit" variant="primary" loading={busy} disabled={!title.trim()}>
             <Plus className="size-4" aria-hidden="true" /> Tambah tugas
           </Button>
         </form>
         {error && <p role="alert" className="mt-2 text-danger-text">{error}</p>}
       </div>
-      <div className="px-4 pt-4 sm:px-5">
+      <div className="flex flex-wrap items-end justify-between gap-3 px-4 pt-4 sm:px-5">
         <Segmented value={view} onChange={setView} label="Status tugas" size="sm" options={[
-          { value: 'aktif', label: `Aktif (${tasks.length - completed.length})` },
+          { value: 'aktif', label: `Aktif (${filtered.length - completed.length})` },
           { value: 'selesai', label: `Selesai (${completed.length})` },
         ]} />
+        <Field label="Filter kategori" htmlFor="task-category-filter">
+          <Select id="task-category-filter" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+            <option value="">Semua kategori</option>
+            <CategoryOptions categories={categories} />
+            <option value="uncategorized">Tanpa kategori</option>
+          </Select>
+        </Field>
       </div>
-      {view === 'aktif' && groups.size === 0 && <p className="p-4 text-muted sm:p-5">Belum ada tugas aktif. Tambah tugas dari kolom di atas.</p>}
-      {view === 'selesai' && completed.length === 0 && <p className="p-4 text-muted sm:p-5">Tugas yang dicentang akan muncul di sini.</p>}
+      {view === 'aktif' && groups.size === 0 && (
+        <p className="p-4 text-muted sm:p-5">{categoryFilter ? 'Belum ada tugas aktif di kategori ini.' : 'Belum ada tugas aktif. Tambah tugas dari kolom di atas.'}</p>
+      )}
+      {view === 'selesai' && completed.length === 0 && (
+        <p className="p-4 text-muted sm:p-5">{categoryFilter ? 'Belum ada tugas selesai di kategori ini.' : 'Tugas yang dicentang akan muncul di sini.'}</p>
+      )}
       {view === 'aktif' && (
         <div className="divide-y divide-line px-4 sm:px-5">
           {GROUPS.map((group) => {
@@ -149,7 +180,16 @@ function TaskRow({ task, actions, showDue }: { task: PersonalTask; actions: Task
         />
         <span className="min-w-0">
           <span className={cn('block font-medium wrap-anywhere', done && 'text-muted line-through')}>{task.title}</span>
-          {task.priority === 'high' && <span className="mt-1 block"><Badge tone="warn">Prioritas tinggi</Badge></span>}
+          {(task.category_name || task.priority === 'high') && (
+            <span className="mt-1 flex flex-wrap gap-1.5">
+              {task.category_name && (
+                <span className="max-w-full rounded-md bg-accent-soft px-2 py-0.5 text-xs font-medium wrap-anywhere text-accent-soft-fg">
+                  {task.category_name}
+                </span>
+              )}
+              {task.priority === 'high' && <Badge tone="warn">Prioritas tinggi</Badge>}
+            </span>
+          )}
           {showDue && task.due_date && <span className="mt-0.5 block text-[13px] text-muted">{formatDate(task.due_date)}</span>}
           {task.note && <span className="mt-0.5 block text-[13px] wrap-anywhere whitespace-pre-wrap text-muted">{task.note}</span>}
         </span>
@@ -166,13 +206,14 @@ function TaskRow({ task, actions, showDue }: { task: PersonalTask; actions: Task
   )
 }
 
-export function TaskDialog({ task, date, onClose }: {
-  task?: PersonalTask; date?: string; onClose: () => void
+export function TaskDialog({ task, date, categories, onClose }: {
+  task?: PersonalTask; date?: string; categories: TaskCategory[]; onClose: () => void
 }) {
   const { db, bump } = useApp()
   const toast = useToast()
   const [title, setTitle] = useState(task?.title ?? '')
   const [due, setDue] = useState(task?.due_date ?? date ?? '')
+  const [category, setCategory] = useState(task?.category_id ?? '')
   const [note, setNote] = useState(task?.note ?? '')
   const [highPriority, setHighPriority] = useState(task?.priority === 'high')
   const [busy, setBusy] = useState(false)
@@ -185,7 +226,9 @@ export function TaskDialog({ task, date, onClose }: {
     setBusy(true)
     setError(null)
     try {
-      await savePersonalTask(db, { title, due_date: due || null, note, priority: highPriority ? 'high' : 'normal' }, task?.id)
+      await savePersonalTask(db, {
+        title, due_date: due || null, note, priority: highPriority ? 'high' : 'normal', category_id: category || null,
+      }, task?.id)
       bump()
       toast(task ? 'Perubahan tugas disimpan.' : 'Tugas ditambahkan.')
       onClose()
@@ -209,6 +252,12 @@ export function TaskDialog({ task, date, onClose }: {
         </Field>
         <Field label="Tenggat (opsional)" htmlFor="task-due" hint="Tugas aktif dengan tenggat tampil di kalender.">
           <Input id="task-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        </Field>
+        <Field label="Kategori" htmlFor="task-category">
+          <Select id="task-category" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">Tanpa kategori</option>
+            <CategoryOptions categories={categories} />
+          </Select>
         </Field>
         <label className="flex items-center gap-2.5">
           <input type="checkbox" checked={highPriority} onChange={(e) => setHighPriority(e.target.checked)}

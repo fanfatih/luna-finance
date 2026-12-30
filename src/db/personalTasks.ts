@@ -10,19 +10,23 @@ export interface PersonalTaskInput {
   due_date: string | null
   note: string | null
   priority?: 'normal' | 'high'
+  category_id?: string | null
 }
 
 export interface PersonalTask extends PersonalTaskInput {
   id: string
   priority: NonNullable<PersonalTaskInput['priority']>
+  category_id: string | null
+  category_name: string | null
   completed_at: number | null
 }
 
 export function listPersonalTasks(db: Db): Promise<PersonalTask[]> {
   return db.all<PersonalTask>(
-    `SELECT id, title, due_date, note, priority, completed_at FROM personal_tasks
-     ORDER BY completed_at IS NOT NULL, completed_at DESC, due_date IS NULL, due_date,
-       priority = 'high' DESC, created_at DESC, id`,
+    `SELECT t.id, t.title, t.due_date, t.note, t.priority, t.completed_at, c.id AS category_id, c.name AS category_name
+     FROM personal_tasks t LEFT JOIN personal_task_categories c ON c.id = t.category_id
+     ORDER BY t.completed_at IS NOT NULL, t.completed_at DESC, t.due_date IS NULL, t.due_date,
+       t.priority = 'high' DESC, t.created_at DESC, t.id`,
   )
 }
 
@@ -31,6 +35,7 @@ export async function savePersonalTask(db: Db, task: PersonalTaskInput, id?: str
   const note = task.note?.trim() || null
   const due = task.due_date || null
   const priority = task.priority ?? 'normal'
+  const category = task.category_id ?? null
   if (!title || title.length > TASK_TITLE_MAX) {
     throw new Error(`Nama tugas harus berisi 1 sampai ${TASK_TITLE_MAX} karakter.`)
   }
@@ -41,13 +46,15 @@ export async function savePersonalTask(db: Db, task: PersonalTaskInput, id?: str
 
   if (id) {
     await db.run(
-      'UPDATE personal_tasks SET title = ?, due_date = ?, note = ?, priority = ? WHERE id = ?',
-      [title, due, note, priority, id],
+      `UPDATE personal_tasks SET title = ?, due_date = ?, note = ?, priority = ?,
+       category_id = (SELECT id FROM personal_task_categories WHERE id = ?) WHERE id = ?`,
+      [title, due, note, priority, category, id],
     )
   } else {
     await db.run(
-      'INSERT INTO personal_tasks (id, title, due_date, note, priority, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [uid(), title, due, note, priority, Date.now()],
+      `INSERT INTO personal_tasks (id, title, due_date, note, priority, created_at, category_id)
+       VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM personal_task_categories WHERE id = ?))`,
+      [uid(), title, due, note, priority, Date.now(), category],
     )
   }
 }

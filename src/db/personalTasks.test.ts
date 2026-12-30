@@ -5,6 +5,7 @@ import { deletePersonalTask, listPersonalTasks, savePersonalTask, setPersonalTas
 import { migrate } from './schema'
 import { createSqlJsDb } from './sqljs'
 import { SYNC_TABLES } from './sync'
+import { DEFAULT_TASK_CATEGORIES, deleteTaskCategory, listTaskCategories, saveTaskCategory } from './personalTaskCategories'
 
 const task = { title: ' Review portofolio ', due_date: '2026-12-31', note: ' Pilih foto ', priority: 'high' as const }
 
@@ -55,6 +56,7 @@ describe('tugas pribadi', () => {
       start_time: '09:00', end_time: null, remind_day: true, remind_hours: false,
     })
     const before = await listEvents(db, '2026-12-31', '2026-12-31')
+    await db.run('DROP TABLE personal_task_categories')
     await db.run('DROP TABLE personal_tasks')
     await db.run("UPDATE meta SET value = '11' WHERE key = 'schema_version'")
     await migrate(db)
@@ -76,5 +78,49 @@ describe('tugas pribadi', () => {
     await restoreAll(restored, backup)
     expect(await listPersonalTasks(restored)).toEqual([])
     expect(SYNC_TABLES).not.toContain('personal_tasks')
+  })
+
+  it('menambah kategori saat migrasi dari 0.13.0 tanpa mengubah tugas lama', async () => {
+    const db = await fresh()
+    await savePersonalTask(db, task)
+    const before = await listPersonalTasks(db)
+    await db.run('DROP TABLE personal_task_categories')
+    await db.run('ALTER TABLE personal_tasks DROP COLUMN category_id')
+    await db.run("UPDATE meta SET value = '12' WHERE key = 'schema_version'")
+    await migrate(db)
+    await migrate(db)
+    expect(await listPersonalTasks(db)).toEqual(before)
+    expect(await listTaskCategories(db)).toEqual(expect.arrayContaining(DEFAULT_TASK_CATEGORIES))
+  })
+
+  it('memakai nama kategori terbaru dan melepas kategori yang dihapus tanpa menghapus tugas', async () => {
+    const db = await fresh()
+    await saveTaskCategory(db, ' Relawan ')
+    await expect(saveTaskCategory(db, 'relawan')).rejects.toThrow('Nama kategori sudah dipakai.')
+    const added = (await listTaskCategories(db)).find(({ name }) => name === 'Relawan')!
+    await savePersonalTask(db, { ...task, category_id: added.id })
+    await saveTaskCategory(db, 'Komunitas', added.id)
+    expect(await listPersonalTasks(db)).toMatchObject([{ category_id: added.id, category_name: 'Komunitas' }])
+    await deleteTaskCategory(db, added.id)
+    expect(await listPersonalTasks(db)).toMatchObject([
+      { title: 'Review portofolio', category_id: null, category_name: null },
+    ])
+    expect(await db.all('SELECT category_id FROM personal_tasks')).toEqual([{ category_id: null }])
+  })
+
+  it('memulihkan kategori dan kaitan tugas serta menyediakan kategori awal untuk cadangan lama', async () => {
+    const source = await fresh()
+    await saveTaskCategory(source, 'Pekerjaan', 'kerja')
+    await savePersonalTask(source, { ...task, category_id: 'kerja' })
+    const backup = await dumpAll(source)
+    const restored = await fresh()
+    await restoreAll(restored, backup)
+    expect(await listPersonalTasks(restored)).toEqual(await listPersonalTasks(source))
+    expect(await listTaskCategories(restored)).toEqual(await listTaskCategories(source))
+    delete backup.tables.personal_task_categories
+    delete backup.tables.personal_tasks[0].category_id
+    await restoreAll(restored, backup)
+    expect(await listTaskCategories(restored)).toEqual(expect.arrayContaining(DEFAULT_TASK_CATEGORIES))
+    expect(await listPersonalTasks(restored)).toMatchObject([{ category_id: null }])
   })
 })

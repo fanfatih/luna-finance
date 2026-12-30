@@ -1,4 +1,5 @@
 import type { Db } from './adapter'
+import { DEFAULT_TASK_CATEGORIES } from './personalTaskCategories'
 
 const CREATE_DOCUMENTATION = `CREATE TABLE IF NOT EXISTS mah_documentation (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, location TEXT NOT NULL,
@@ -9,7 +10,7 @@ const CREATE_DOCUMENTATION = `CREATE TABLE IF NOT EXISTS mah_documentation (
  * Tabel sinkronisasi punya updated_at (ms) dan deleted_at (hapus lunak).
  * Uang disimpan sebagai bilangan bulat Rupiah. Tanggal berbentuk YYYY-MM-DD.
  */
-const MIGRATIONS: string[][] = [
+const MIGRATIONS: (string[] | ((db: Db) => Promise<void>))[] = [
   [
     `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
     `CREATE TABLE IF NOT EXISTS settings (
@@ -253,6 +254,22 @@ const MIGRATIONS: string[][] = [
       priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('normal','high')),
       created_at INTEGER NOT NULL, completed_at INTEGER)`,
   ],
+  async (db) => {
+    await db.run(`CREATE TABLE IF NOT EXISTS personal_task_categories (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE)`)
+    const columns = await db.all<{ name: string }>('PRAGMA table_info(personal_tasks)')
+    if (!columns.some(({ name }) => name === 'category_id')) {
+      await db.run('ALTER TABLE personal_tasks ADD COLUMN category_id TEXT')
+    }
+    await db.run(`CREATE TRIGGER IF NOT EXISTS personal_task_category_removed
+      AFTER DELETE ON personal_task_categories
+      BEGIN
+        UPDATE personal_tasks SET category_id = NULL WHERE category_id = OLD.id;
+      END`)
+    for (const { id, name } of DEFAULT_TASK_CATEGORIES) {
+      await db.run('INSERT OR IGNORE INTO personal_task_categories (id, name) VALUES (?, ?)', [id, name])
+    }
+  },
 ]
 
 export async function migrate(db: Db): Promise<void> {
@@ -260,7 +277,9 @@ export async function migrate(db: Db): Promise<void> {
   const rows = await db.all<{ value: string }>(`SELECT value FROM meta WHERE key = 'schema_version'`)
   let version = rows.length ? Number(rows[0].value) : 0
   while (version < MIGRATIONS.length) {
-    for (const stmt of MIGRATIONS[version]) await db.run(stmt)
+    const migration = MIGRATIONS[version]
+    if (typeof migration === 'function') await migration(db)
+    else for (const stmt of migration) await db.run(stmt)
     version += 1
     await db.run(`INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)`, [String(version)])
   }

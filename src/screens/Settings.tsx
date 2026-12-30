@@ -17,6 +17,7 @@ import { isTauri, saveTextFile } from '@/lib/platform'
 import { desktopNotify, errText, isAutostartEnabled, setAutostart } from '@/lib/reminders'
 import { applyTheme } from '@/lib/theme'
 import { checkForUpdate, currentVersion, type UpdateInfo } from '@/lib/updater'
+import { TaskCategorySettings } from './pribadi/TaskCategorySettings'
 
 function Section({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
   return (
@@ -56,6 +57,10 @@ export function Settings() {
 
         <PinSection />
         <ChannelSection />
+
+        <Section title="Kategori tugas" desc="Kategori untuk daftar tugas di Pribadi.">
+          <TaskCategorySettings />
+        </Section>
 
         <Section title="Lunapremium" desc="Kapan langganan ditandai hampir habis dan diingatkan.">
           <div className="grid gap-4 sm:grid-cols-2">
