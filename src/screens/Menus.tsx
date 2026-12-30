@@ -182,7 +182,7 @@ export function Beranda() {
             <section aria-label="Agenda hari ini" className="shadow-card mt-3 rounded-xl border border-line bg-bg p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold">Agenda hari ini</h2>
-                <Button size="sm" onClick={() => go({ name: 'pribadi' })}>Buka kalender</Button>
+                <Button size="sm" onClick={() => go({ name: 'pribadi', view: 'kalender' })}>Buka kalender</Button>
               </div>
               <ul className="mt-2 flex flex-col gap-1.5">
                 {agenda.data!.slice(0, 4).map((e) => (
@@ -228,7 +228,7 @@ export function Beranda() {
                   Pribadi
                   <ChevronRight className="size-5 text-muted transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
                 </span>
-                <span className="mt-1 block text-muted">Kalender kegiatan dan pengingat.</span>
+                <span className="mt-1 block text-muted">Daftar tugas, kalender, dan pengingat kegiatan.</span>
               </span>
             </button>
           </div>

@@ -22,7 +22,7 @@ export type Route =
   | { name: 'mahesa'; tab: MahesaTab }
   | { name: 'momentum'; tab: MomentumTab; /** Project atau worker yang langsung dibuka di tabnya. */ id?: string }
   | { name: 'investor'; tab: InvestorTab }
-  | { name: 'pribadi' }
+  | { name: 'pribadi'; view?: 'tugas' | 'kalender' }
   | { name: 'topspender' }
   | { name: 'voucher' }
   | { name: 'pengaturan'; from?: Route }

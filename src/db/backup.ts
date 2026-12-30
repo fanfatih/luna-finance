@@ -11,7 +11,7 @@ export const TABLES = [
   'mom_workers', 'mom_assignments', 'mom_recurring',
   'mah_pillars', 'mah_posts', 'mah_snippets', 'mah_weekly', 'mah_inquiries',
   'investors', 'investor_deposits', 'investor_withdrawals', 'investor_payouts', 'investor_reports', 'investor_settings',
-  'mah_documentation',
+  'mah_documentation', 'personal_tasks',
 ] as const
 
 /** Tabel yang boleh tidak ada di berkas cadangan lama (dibuat setelah rilis pertama). */
@@ -21,7 +21,7 @@ const OPTIONAL: readonly string[] = [
   'mom_workers', 'mom_assignments', 'mom_recurring',
   'mah_pillars', 'mah_posts', 'mah_snippets', 'mah_weekly', 'mah_inquiries',
   'investors', 'investor_deposits', 'investor_withdrawals', 'investor_payouts', 'investor_reports', 'investor_settings',
-  'mah_documentation',
+  'mah_documentation', 'personal_tasks',
 ]
 
 export interface BackupFile {

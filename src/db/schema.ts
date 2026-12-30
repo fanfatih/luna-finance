@@ -6,7 +6,7 @@ const CREATE_DOCUMENTATION = `CREATE TABLE IF NOT EXISTS mah_documentation (
   updated_at INTEGER NOT NULL)`
 
 /**
- * Semua tabel punya updated_at (ms) dan deleted_at (hapus lunak) agar siap disinkronkan.
+ * Tabel sinkronisasi punya updated_at (ms) dan deleted_at (hapus lunak).
  * Uang disimpan sebagai bilangan bulat Rupiah. Tanggal berbentuk YYYY-MM-DD.
  */
 const MIGRATIONS: string[][] = [
@@ -246,6 +246,11 @@ const MIGRATIONS: string[][] = [
      SELECT id, title, location, source, updated_at FROM mah_documentation`,
     `DROP TABLE mah_documentation`,
     `ALTER TABLE mah_documentation_next RENAME TO mah_documentation`,
+  ],
+  [
+    `CREATE TABLE IF NOT EXISTS personal_tasks (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, due_date TEXT, note TEXT,
+      created_at INTEGER NOT NULL, completed_at INTEGER)`,
   ],
 ]
 
